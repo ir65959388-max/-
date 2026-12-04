@@ -82,6 +82,7 @@ export class GameEngine {
   private combat: CombatSystem;
 
   private currentAreaRoot: THREE.Group | null = null;
+  private currentAreaUpdate: ((dt: number, elapsed: number) => void) | null = null;
   private currentArea: AreaSpec;
   private hubStations: HubStation[] = [];
   private activeMission: MissionSpec | null = null;
@@ -194,7 +195,19 @@ export class GameEngine {
     this.shikigami.clear();
     this.enemies.clear();
     this.lockedEnemyId = null;
+    this.currentAreaUpdate = null;
     if (this.currentAreaRoot) {
+      this.currentAreaRoot.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh || (obj as THREE.Points).isPoints) {
+          const mesh = obj as THREE.Mesh;
+          mesh.geometry?.dispose();
+          if (Array.isArray(mesh.material)) {
+            for (const m of mesh.material) m.dispose();
+          } else {
+            mesh.material?.dispose();
+          }
+        }
+      });
       this.scene.remove(this.currentAreaRoot);
       this.currentAreaRoot = null;
     }
@@ -212,6 +225,7 @@ export class GameEngine {
     this.currentArea = hubArea;
     const built = this.areaBuilder.build(hubArea, this.scene, this.physics, this.isSoftwareGl);
     this.currentAreaRoot = built.root;
+    this.currentAreaUpdate = built.update;
     this.hubStations = built.hubStations;
     this.domain.captureBaseEnvironment();
 
@@ -239,6 +253,7 @@ export class GameEngine {
 
     const built = this.areaBuilder.build(area, this.scene, this.physics, this.isSoftwareGl);
     this.currentAreaRoot = built.root;
+    this.currentAreaUpdate = built.update;
     this.domain.captureBaseEnvironment();
 
     this.player.setSpawn(area.spawnPoint);
@@ -275,6 +290,7 @@ export class GameEngine {
 
     const built = this.areaBuilder.build(area, this.scene, this.physics, this.isSoftwareGl);
     this.currentAreaRoot = built.root;
+    this.currentAreaUpdate = built.update;
     this.hubStations = area.isHub ? built.hubStations : [];
     this.domain.captureBaseEnvironment();
 
@@ -677,6 +693,7 @@ export class GameEngine {
       }
 
       this.elapsed += dt;
+      this.currentAreaUpdate?.(dt, this.elapsed);
 
       if (this.mode === 'mission') {
         this.missionTimer += dt;

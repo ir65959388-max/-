@@ -22,6 +22,7 @@ import { SaveManager } from './SaveManager';
 import { createProceduralTextures, type ProceduralTextureSet } from '../world/ProceduralTextures';
 import { PhysicsAABB } from '../world/PhysicsAABB';
 import { AreaBuilder, type HubStation } from '../world/AreaBuilder';
+import { PostProcessPipeline } from '../world/PostProcessPipeline';
 import { TobariSystem } from '../world/TobariSystem';
 import { ZaneiSystem } from '../world/ZaneiSystem';
 import { PlayerController } from '../entities/PlayerController';
@@ -64,6 +65,7 @@ export class GameEngine {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
+  private postProcess: PostProcessPipeline;
   private clock = new THREE.Clock();
 
   private audio = new AudioSynth();
@@ -131,6 +133,14 @@ export class GameEngine {
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(62, width / height, 0.15, 520);
+    this.postProcess = new PostProcessPipeline(
+      this.renderer,
+      this.scene,
+      this.camera,
+      width,
+      height,
+      this.isSoftwareGl,
+    );
 
     this.textures = createProceduralTextures(this.renderer);
     this.areaBuilder = new AreaBuilder(this.textures);
@@ -182,6 +192,7 @@ export class GameEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.postProcess.setSize(w, h);
   };
 
   private handleContextLost = (e: Event): void => {
@@ -198,14 +209,29 @@ export class GameEngine {
     this.lockedEnemyId = null;
     this.currentAreaUpdate = null;
     if (this.currentAreaRoot) {
+      const disposedGeos = new Set<THREE.BufferGeometry>();
+      const disposedMats = new Set<THREE.Material>();
       this.currentAreaRoot.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh || (obj as THREE.Points).isPoints) {
-          const mesh = obj as THREE.Mesh;
-          mesh.geometry?.dispose();
-          if (Array.isArray(mesh.material)) {
-            for (const m of mesh.material) m.dispose();
-          } else {
-            mesh.material?.dispose();
+        if (
+          (obj as THREE.Mesh).isMesh ||
+          (obj as THREE.Points).isPoints ||
+          (obj as THREE.Line).isLine
+        ) {
+          const renderable = obj as THREE.Mesh;
+          if (renderable.geometry && !disposedGeos.has(renderable.geometry)) {
+            disposedGeos.add(renderable.geometry);
+            renderable.geometry.dispose();
+          }
+          if (Array.isArray(renderable.material)) {
+            for (const m of renderable.material) {
+              if (m && !disposedMats.has(m)) {
+                disposedMats.add(m);
+                m.dispose();
+              }
+            }
+          } else if (renderable.material && !disposedMats.has(renderable.material)) {
+            disposedMats.add(renderable.material);
+            renderable.material.dispose();
           }
         }
       });
@@ -229,6 +255,7 @@ export class GameEngine {
     this.currentAreaUpdate = built.update;
     this.hubStations = built.hubStations;
     this.domain.captureBaseEnvironment();
+    this.postProcess.setAreaMood(true, false);
 
     this.player.setSpawn(hubArea.spawnPoint);
     this.syncLoadoutToSystems(true);
@@ -256,6 +283,7 @@ export class GameEngine {
     this.currentAreaRoot = built.root;
     this.currentAreaUpdate = built.update;
     this.domain.captureBaseEnvironment();
+    this.postProcess.setAreaMood(area.isHub, area.id === 'shinjuku_showdown');
 
     this.player.setSpawn(area.spawnPoint);
     this.syncLoadoutToSystems(true);
@@ -294,6 +322,7 @@ export class GameEngine {
     this.currentAreaUpdate = built.update;
     this.hubStations = area.isHub ? built.hubStations : [];
     this.domain.captureBaseEnvironment();
+    this.postProcess.setAreaMood(area.isHub, area.id === 'shinjuku_showdown');
 
     this.player.setSpawn(area.spawnPoint);
     this.syncLoadoutToSystems(true);
@@ -657,7 +686,7 @@ export class GameEngine {
       if (this.destroyed) return;
       const rawDt = Math.min(0.05, this.clock.getDelta());
       this.stepSimulation(rawDt);
-      this.renderer.render(this.scene, this.camera);
+      this.postProcess.render();
 
       if (this.isSoftwareGl) {
         afterDraw(tick);
@@ -1087,6 +1116,11 @@ export class GameEngine {
     window.removeEventListener('resize', this.handleResize);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.clearCurrentArea();
+    this.postProcess.dispose();
+    if (this.scene.environment) {
+      this.scene.environment.dispose();
+      this.scene.environment = null;
+    }
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

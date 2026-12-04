@@ -1,0 +1,774 @@
+import * as THREE from 'three';
+import { getEnemyById, type EnemySpec } from '../data';
+import type { PhysicsAABB } from '../world/PhysicsAABB';
+import type { AudioSynth } from '../core/AudioSynth';
+import type { VfxSystem } from '../combat/VfxSystem';
+import type { DomainSystem } from '../combat/DomainSystem';
+import { buildEnemyModel, type EnemyVisualRig } from './CharacterModels';
+
+export interface EnemyInstance {
+  id: number;
+  spec: EnemySpec;
+  displayName: string;
+  rig: EnemyVisualRig;
+  position: THREE.Vector3;
+  velocity: THREE.Vector3;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  stunTimer: number;
+  attackCooldown: number;
+  domainCooldown: number;
+  domainUsedOnce: boolean;
+  shellIntact: boolean;
+  phase2: boolean;
+  hitFlashTimer: number;
+  telegraphWarning: string | null;
+  telegraphTimer: number;
+  airJuggleTimer: number;
+}
+
+export class EnemyAIManager {
+  public enemies: EnemyInstance[] = [];
+  private nextId = 1;
+  private scene: THREE.Scene;
+  private shadowTex: THREE.CanvasTexture;
+  private isSoftwareGl: boolean;
+
+  constructor(scene: THREE.Scene, shadowTex: THREE.CanvasTexture, isSoftwareGl: boolean) {
+    this.scene = scene;
+    this.shadowTex = shadowTex;
+    this.isSoftwareGl = isSoftwareGl;
+  }
+
+  public spawn(enemyId: string, pos: [number, number, number]): EnemyInstance {
+    const spec = getEnemyById(enemyId);
+    const rig = buildEnemyModel(
+      spec.id,
+      spec.color,
+      spec.accentColor,
+      spec.scale,
+      this.shadowTex,
+      this.isSoftwareGl,
+    );
+    rig.root.position.set(pos[0], pos[1], pos[2]);
+    this.scene.add(rig.root);
+
+    const inst: EnemyInstance = {
+      id: this.nextId++,
+      spec,
+      displayName: spec.name,
+      rig,
+      position: rig.root.position,
+      velocity: new THREE.Vector3(),
+      hp: spec.maxHp,
+      maxHp: spec.maxHp,
+      alive: true,
+      stunTimer: 0,
+      attackCooldown: 1.4 + Math.random() * 0.9,
+      domainCooldown: 0,
+      domainUsedOnce: false,
+      shellIntact: Boolean(spec.hasHardShell),
+      phase2: false,
+      hitFlashTimer: 0,
+      telegraphWarning: null,
+      telegraphTimer: 0,
+      airJuggleTimer: 0,
+    };
+    this.enemies.push(inst);
+    return inst;
+  }
+
+  public launchEnemy(enemy: EnemyInstance, vy: number, airSuspendSec = 0.45): void {
+    if (!enemy.alive || enemy.spec.isDummy) return;
+    enemy.velocity.y = Math.max(enemy.velocity.y, vy);
+    enemy.airJuggleTimer = Math.max(enemy.airJuggleTimer, airSuspendSec);
+    enemy.stunTimer = Math.max(enemy.stunTimer, 0.55);
+  }
+
+  public suspendAirborneEnemy(enemy: EnemyInstance, duration = 0.35): void {
+    if (!enemy.alive || enemy.spec.isDummy) return;
+    if (enemy.position.y > 0.45) {
+      enemy.velocity.y = Math.max(enemy.velocity.y, 2.2);
+      enemy.airJuggleTimer = Math.max(enemy.airJuggleTimer, duration);
+    }
+  }
+
+  public clearNonDummyEnemies(): void {
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (!e.spec.isDummy) {
+        this.scene.remove(e.rig.root);
+        this.enemies.splice(i, 1);
+      }
+    }
+  }
+
+  public getBoss(): EnemyInstance | null {
+    return this.enemies.find((e) => e.alive && e.spec.isBoss) ?? null;
+  }
+
+  public getAliveCombatEnemies(): EnemyInstance[] {
+    return this.enemies.filter((e) => e.alive && !e.spec.isDummy);
+  }
+
+  public getAllTargets(): EnemyInstance[] {
+    return this.enemies.filter((e) => e.alive);
+  }
+
+  public applyDamage(
+    enemy: EnemyInstance,
+    rawDamage: number,
+    options: {
+      ignoreDefense?: boolean;
+      breaksShell?: boolean;
+      delayDomainPct?: number;
+      stunDuration?: number;
+      isPositiveEnergy?: boolean;
+    },
+    audio: AudioSynth,
+    vfx: VfxSystem,
+    onCutin: (subtitle: string, title: string, accent: string) => void,
+  ): { dealt: number; killed: boolean; brokeShell: boolean } {
+    if (!enemy.alive) return { dealt: 0, killed: false, brokeShell: false };
+
+    let dmg = rawDamage;
+    let brokeShell = false;
+
+    // Hanami's Hard Shell reduces damage by 55% unless bypassed/broken
+    if (enemy.shellIntact) {
+      if (options.breaksShell) {
+        enemy.shellIntact = false;
+        brokeShell = true;
+        if (enemy.rig.shellMesh) enemy.rig.shellMesh.visible = false;
+        enemy.stunTimer = Math.max(enemy.stunTimer, 2.8);
+        vfx.spawnSpatialCrack(enemy.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 2.2, '#22c55e');
+        audio.playGlassShatter();
+        onCutin('外殻粉砕', `${enemy.displayName} の硬質外殻を破壊！`, '#22c55e');
+      } else if (!options.ignoreDefense) {
+        dmg *= 0.45;
+      }
+    }
+
+    // Positive Energy (RCT) instant exorcism on minor curses, heavy bonus on boss curses
+    if (options.isPositiveEnergy && enemy.spec.isCurse && !enemy.spec.isDummy) {
+      if (!enemy.spec.isBoss) {
+        dmg = enemy.hp + 999;
+      } else {
+        dmg *= 1.65;
+        enemy.stunTimer = Math.max(enemy.stunTimer, 1.2);
+      }
+    }
+
+    const dealt = Math.max(1, Math.round(dmg));
+    enemy.hitFlashTimer = 0.14;
+
+    if (options.delayDomainPct && enemy.domainCooldown > 0) {
+      enemy.domainCooldown += 5.5 * options.delayDomainPct;
+    }
+    if (options.stunDuration && !enemy.spec.isDummy) {
+      enemy.stunTimer = Math.max(enemy.stunTimer, options.stunDuration);
+    }
+
+    // Training dummy never dies
+    if (enemy.spec.isDummy) {
+      return { dealt, killed: false, brokeShell };
+    }
+
+    enemy.hp = Math.max(0, enemy.hp - dealt);
+
+    // Mahito transforms into Instant Spirit Body of Distorted Killing (遍殺即霊体) at <= 50% HP
+    if (
+      enemy.spec.transformsAtHalfHp &&
+      !enemy.phase2 &&
+      enemy.hp > 0 &&
+      enemy.hp <= enemy.maxHp * 0.5
+    ) {
+      enemy.phase2 = true;
+      enemy.displayName = enemy.spec.phase2Name ?? '真人・遍殺即霊体';
+      if (enemy.rig.phase2ArmorGroup) {
+        enemy.rig.phase2ArmorGroup.visible = true;
+      }
+      vfx.spawnExplosion(enemy.position.clone().add(new THREE.Vector3(0, 1.5, 0)), '#38bdf8', 5.5, 0.7);
+      audio.playDomainExpand(true);
+      onCutin('魂の本質・変身', '遍殺即霊体', '#38bdf8');
+    }
+
+    if (enemy.hp <= 0) {
+      enemy.alive = false;
+      vfx.spawnExplosion(
+        enemy.position.clone().add(new THREE.Vector3(0, 1.4, 0)),
+        enemy.spec.accentColor,
+        enemy.spec.isBoss ? 7.5 : 3.2,
+        0.65,
+      );
+      audio.playExplosion(enemy.spec.isBoss ? 1.25 : 0.7);
+      this.scene.remove(enemy.rig.root);
+      return { dealt, killed: true, brokeShell };
+    }
+
+    return { dealt, killed: false, brokeShell };
+  }
+
+  public update(
+    dt: number,
+    elapsed: number,
+    playerPos: THREE.Vector3,
+    tauntPos: THREE.Vector3 | null,
+    zaneiActive: boolean,
+    aggroMultiplier: number,
+    physics: PhysicsAABB,
+    vfx: VfxSystem,
+    domainSystem: DomainSystem,
+    audio: AudioSynth,
+    callbacks: {
+      onEnemyMeleeHit: (damage: number, label: string, isSkill: boolean) => void;
+      onCutin: (subtitle: string, title: string, accent: string) => void;
+    },
+    freezeAi = false,
+  ): void {
+    const isUnlimitedVoidActive =
+      domainSystem.activeDomain?.owner === 'player' &&
+      domainSystem.activeDomain.id === 'unlimited_void';
+
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+
+      // Zanei enemy aura ring visibility
+      const zMat = e.rig.zaneiHighlight.material as THREE.MeshBasicMaterial;
+      zMat.opacity = zaneiActive && !e.spec.isDummy ? 0.75 : 0;
+      if (zaneiActive) e.rig.zaneiHighlight.rotation.z = elapsed * 2.2;
+
+      // Hit flash feedback
+      if (e.hitFlashTimer > 0) {
+        e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
+        for (const m of e.rig.hitFlashMats) {
+          m.emissiveIntensity = e.hitFlashTimer > 0 ? 1.35 : 0.42;
+        }
+      }
+
+      if (e.telegraphTimer > 0) {
+        e.telegraphTimer = Math.max(0, e.telegraphTimer - dt);
+        if (e.telegraphTimer <= 0) e.telegraphWarning = null;
+      }
+
+      if (e.airJuggleTimer > 0) {
+        e.airJuggleTimer = Math.max(0, e.airJuggleTimer - dt);
+      }
+
+      if (e.spec.isDummy) {
+        // Gentle idle bob
+        e.rig.bodyGroup.rotation.y = Math.sin(elapsed * 0.8) * 0.08;
+        continue;
+      }
+
+      // Unlimited Void completely stuns all enemies!
+      if (isUnlimitedVoidActive) {
+        e.stunTimer = Math.max(e.stunTimer, 0.5);
+      }
+
+      // When stunned or AI-frozen in Free Battle, still integrate air-juggle gravity & ground collisions!
+      if (e.stunTimer > 0 || freezeAi) {
+        if (e.stunTimer > 0) {
+          e.stunTimer = Math.max(0, e.stunTimer - dt);
+          e.rig.bodyGroup.position.x = Math.sin(elapsed * 40) * 0.08;
+        } else {
+          e.rig.bodyGroup.position.x = 0;
+        }
+        e.velocity.x *= Math.exp(-6 * dt);
+        e.velocity.z *= Math.exp(-6 * dt);
+        const grav = e.airJuggleTimer > 0 ? 7.5 : 34;
+        const prevY = e.position.y;
+        e.velocity.y -= grav * dt;
+        e.position.addScaledVector(e.velocity, dt);
+        const col = physics.resolveActor(e.position, e.velocity, prevY, 0.7 * e.spec.scale);
+        e.rig.contactShadow.position.y = Math.max(0.04, col.groundY - e.position.y + 0.04);
+        continue;
+      } else {
+        e.rig.bodyGroup.position.x = 0;
+      }
+
+      if (domainSystem.clash?.active) continue;
+
+      if (e.domainCooldown > 0) {
+        e.domainCooldown = Math.max(0, e.domainCooldown - dt);
+      }
+
+      // Boss Domain Expansion check (triggers at <= 50% HP and re-expands every 35-45s)
+      if (
+        e.spec.isBoss &&
+        e.spec.domain &&
+        e.hp <= e.maxHp * 0.5 &&
+        e.domainCooldown <= 0 &&
+        !domainSystem.activeDomain
+      ) {
+        e.domainUsedOnce = true;
+        e.domainCooldown = e.spec.domain.cooldown;
+        domainSystem.activateEnemyDomain(e.spec.domain, e.id, e.position, audio);
+        callbacks.onCutin(
+          e.spec.domain.openBarrier ? '閉じない領域展開' : '敵・領域展開',
+          e.spec.domain.name,
+          e.spec.accentColor,
+        );
+        e.attackCooldown = 2.0;
+        continue;
+      }
+
+      const targetPos = tauntPos ?? playerPos;
+      const toTarget = targetPos.clone().sub(e.position);
+      const horizDist = Math.hypot(toTarget.x, toTarget.z);
+      const faceYaw = Math.atan2(toTarget.x, toTarget.z);
+      e.rig.root.rotation.y = faceYaw;
+
+      // Movement toward target
+      const desiredRange = e.spec.isBoss ? (e.phase2 ? 3.5 : 8.5) : 3.2;
+      const spd = e.spec.speed * (e.phase2 ? 1.38 : 1.0) * aggroMultiplier;
+      if (horizDist > desiredRange && horizDist < 95) {
+        const dirX = toTarget.x / horizDist;
+        const dirZ = toTarget.z / horizDist;
+        e.velocity.x = dirX * spd;
+        e.velocity.z = dirZ * spd;
+      } else {
+        e.velocity.x *= 0.85;
+        e.velocity.z *= 0.85;
+      }
+
+      // Gravity + AABB ground/rooftop resolution
+      const prevY = e.position.y;
+      e.velocity.y -= 36 * dt;
+      e.position.addScaledVector(e.velocity, dt);
+      const col = physics.resolveActor(e.position, e.velocity, prevY, 0.7 * e.spec.scale);
+      e.rig.contactShadow.position.y = Math.max(0.04, col.groundY - e.position.y + 0.04);
+
+      // Archetype-specific eerie Cursed Spirit animation & miasma rotation
+      const phase = elapsed + e.id * 1.37;
+      if (e.rig.curseAuraGroup) {
+        e.rig.curseAuraGroup.rotation.y = elapsed * 1.45 * (e.id % 2 === 0 ? 1 : -1);
+      }
+      if (e.rig.wingPair) {
+        const buzz = Math.sin(elapsed * 34 + e.id) * 0.65;
+        e.rig.wingPair[0].rotation.y = -0.3 + buzz;
+        e.rig.wingPair[1].rotation.y = 0.3 - buzz;
+      }
+
+      if (e.rig.animStyle === 'flyhead') {
+        e.rig.bodyGroup.position.y = e.rig.hoverHeight + Math.sin(phase * 5.2) * 0.24;
+        e.rig.bodyGroup.rotation.z = Math.sin(phase * 3.8) * 0.16;
+        e.rig.leftArm.rotation.x = Math.sin(phase * 9) * 0.45;
+        e.rig.rightArm.rotation.x = -Math.sin(phase * 9) * 0.45;
+      } else if (e.rig.animStyle === 'wraith') {
+        e.rig.bodyGroup.position.y = e.rig.hoverHeight + Math.sin(phase * 2.8) * 0.22;
+        e.rig.bodyGroup.rotation.z = Math.sin(phase * 2.1) * 0.12;
+        e.rig.leftArm.rotation.x = -0.25 + Math.sin(phase * 4.2) * 0.38;
+        e.rig.rightArm.rotation.x = -0.25 - Math.sin(phase * 4.2) * 0.38;
+      } else if (e.rig.animStyle === 'transfigured') {
+        // Spasmodic, uncanny twitching rush
+        const twitch = Math.sin(phase * 15) * 0.14;
+        e.rig.bodyGroup.position.y = Math.abs(Math.sin(phase * 8)) * 0.14;
+        e.rig.bodyGroup.rotation.z = twitch;
+        e.rig.leftArm.rotation.x = -0.4 + Math.sin(phase * 11) * 0.65;
+        e.rig.rightArm.rotation.x = Math.cos(phase * 13) * 0.7;
+      } else if (e.rig.animStyle === 'abomination') {
+        e.rig.bodyGroup.position.y = Math.abs(Math.sin(phase * 3.2)) * 0.12;
+        e.rig.bodyGroup.rotation.z = Math.sin(phase * 2.4) * 0.08;
+        e.rig.leftArm.rotation.x = Math.sin(phase * 3.6) * 0.42;
+        e.rig.rightArm.rotation.x = -Math.sin(phase * 3.6) * 0.42;
+        if (e.rig.extraLeftArm && e.rig.extraRightArm) {
+          e.rig.extraLeftArm.rotation.x = -0.35 + Math.cos(phase * 6.5) * 0.45;
+          e.rig.extraRightArm.rotation.x = -0.35 - Math.cos(phase * 6.5) * 0.45;
+        }
+      } else {
+        e.rig.bodyGroup.position.y = Math.sin(phase * 2.6) * 0.05;
+        e.rig.leftArm.rotation.x = Math.sin(elapsed * 4 + e.id) * 0.35;
+        e.rig.rightArm.rotation.x = -Math.sin(elapsed * 4 + e.id) * 0.35;
+        if (e.rig.extraLeftArm && e.rig.extraRightArm) {
+          e.rig.extraLeftArm.rotation.x = Math.cos(elapsed * 5) * 0.45;
+          e.rig.extraRightArm.rotation.x = -Math.cos(elapsed * 5) * 0.45;
+        }
+      }
+
+      // Attack Execution
+      e.attackCooldown -= dt * aggroMultiplier * (e.phase2 ? 1.3 : 1.0);
+      if (e.attackCooldown <= 0 && horizDist < 52 && e.spec.attacks.length > 0) {
+        const atk = e.spec.attacks[Math.floor(Math.random() * e.spec.attacks.length)];
+        this.executeEnemyAttack(e, atk, targetPos, horizDist, vfx, audio, callbacks);
+      }
+    }
+  }
+
+  private executeEnemyAttack(
+    e: EnemyInstance,
+    atk: string,
+    targetPos: THREE.Vector3,
+    dist: number,
+    vfx: VfxSystem,
+    audio: AudioSynth,
+    callbacks: {
+      onEnemyMeleeHit: (damage: number, label: string, isSkill: boolean) => void;
+      onCutin: (subtitle: string, title: string, accent: string) => void;
+    },
+  ): void {
+    const origin = e.position.clone().add(new THREE.Vector3(0, 1.5 * e.spec.scale, 0));
+    const dir = targetPos.clone().add(new THREE.Vector3(0, 1.2, 0)).sub(origin).normalize();
+    const baseAtk = e.spec.atk * (e.phase2 ? 1.28 : 1.0);
+
+    const fireOrb = (
+      speed: number,
+      radius: number,
+      damage: number,
+      color: string,
+      label: string,
+      dirVec: THREE.Vector3,
+      homing = false,
+    ) => {
+      const mesh = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(radius, 1),
+        new THREE.MeshBasicMaterial({ color }),
+      );
+      mesh.position.copy(origin);
+      vfx.spawnProjectile({
+        owner: 'enemy',
+        kind: atk,
+        mesh,
+        position: origin.clone(),
+        velocity: dirVec.clone().multiplyScalar(speed),
+        radius: radius + 0.55,
+        damage,
+        life: 3.4,
+        color,
+        label,
+        isEnemySkill: true,
+        homingTargetPos: homing ? () => targetPos : undefined,
+      });
+    };
+
+    switch (atk) {
+      case 'melee_swipe':
+      case 'heavy_slam':
+      case 'wooden_slam': {
+        e.attackCooldown = 2.0;
+        if (dist < 4.8 * e.spec.scale) {
+          vfx.spawnSlashArc(e.position, e.rig.root.rotation.y, e.spec.accentColor, 2.2 * e.spec.scale);
+          callbacks.onEnemyMeleeHit(baseAtk, e.displayName, false);
+        } else {
+          fireOrb(19, 0.5, baseAtk * 0.85, e.spec.accentColor, '呪力弾', dir);
+        }
+        break;
+      }
+
+      case 'lunge_strike':
+      case 'high_speed_rush': {
+        e.attackCooldown = 2.4;
+        e.velocity.x = dir.x * 26;
+        e.velocity.z = dir.z * 26;
+        vfx.spawnShockwave(e.position, e.spec.accentColor, 0.5, 4.2, 0.35);
+        if (dist < 6.5) {
+          callbacks.onEnemyMeleeHit(baseAtk * 1.15, '高速突進', false);
+        }
+        break;
+      }
+
+      case 'curse_bolt':
+      case 'curse_beam':
+      case 'pure_ce_beam': {
+        e.attackCooldown = 2.6;
+        vfx.spawnBeam(origin, dir, 30, 0.75, '#ffffff', e.spec.accentColor, 0.45);
+        fireOrb(30, 0.85, baseAtk * 1.25, e.spec.accentColor, '純粋呪力砲', dir);
+        audio.playSkillCast(0.8);
+        break;
+      }
+
+      case 'omni_ce_orbs': {
+        e.attackCooldown = 3.1;
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+          fireOrb(17, 0.55, baseAtk * 0.9, '#f97316', '全方位呪力弾', d);
+        }
+        audio.playSkillCast(0.9);
+        break;
+      }
+
+      case 'ember_insects': {
+        e.attackCooldown = 3.0;
+        for (let i = -1; i <= 1; i++) {
+          const sideDir = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), i * 0.38);
+          fireOrb(15, 0.52, baseAtk * 0.95, '#ff5500', '火礫蟲', sideDir, true);
+        }
+        audio.playSkillCast(1.1);
+        break;
+      }
+
+      case 'volcano_eruption': {
+        e.attackCooldown = 3.4;
+        e.telegraphWarning = '足元予兆：火山噴火！';
+        e.telegraphTimer = 1.2;
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.4, 4.4, 24),
+          new THREE.MeshBasicMaterial({ color: '#ff5500', side: THREE.DoubleSide, transparent: true, opacity: 0.75 }),
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(targetPos.x, targetPos.y + 0.08, targetPos.z);
+        vfx.spawnHazard({
+          kind: 'volcano',
+          mesh: ring,
+          position: new THREE.Vector3(targetPos.x, targetPos.y, targetPos.z),
+          radius: 4.6,
+          delay: 1.05,
+          duration: 0.4,
+          damage: baseAtk * 1.35,
+          owner: 'enemy',
+        });
+        audio.playWarning();
+        break;
+      }
+
+      case 'maximum_meteor': {
+        e.attackCooldown = 5.4;
+        e.telegraphWarning = '極ノ番「隕」落下中！屋上退避または破壊キー(C)';
+        e.telegraphTimer = 2.4;
+        callbacks.onCutin('特級呪霊・漏瑚 大技', '極ノ番「隕」', '#ff5500');
+        audio.playWarning();
+        const warnCircle = new THREE.Mesh(
+          new THREE.RingGeometry(1.0, 9.5, 32),
+          new THREE.MeshBasicMaterial({ color: '#ef4444', side: THREE.DoubleSide, transparent: true, opacity: 0.65 }),
+        );
+        warnCircle.rotation.x = -Math.PI / 2;
+        warnCircle.position.set(targetPos.x, targetPos.y + 0.1, targetPos.z);
+        const meteor = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(4.2, 1),
+          new THREE.MeshStandardMaterial({
+            color: '#2b1008',
+            emissive: '#ff4500',
+            emissiveIntensity: 0.9,
+            roughness: 0.8,
+          }),
+        );
+        meteor.position.set(targetPos.x, 56, targetPos.z);
+        vfx.spawnHazard({
+          kind: 'meteor',
+          mesh: warnCircle,
+          meteorMesh: meteor,
+          position: new THREE.Vector3(targetPos.x, targetPos.y, targetPos.z),
+          radius: 9.8,
+          delay: 2.15,
+          duration: 0.45,
+          damage: baseAtk * 2.1,
+          owner: 'enemy',
+        });
+        break;
+      }
+
+      case 'cursed_roots': {
+        e.attackCooldown = 3.0;
+        for (let i = 1; i <= 5; i++) {
+          const p = e.position.clone().addScaledVector(dir, i * 3.8);
+          p.y = targetPos.y;
+          const spike = new THREE.Mesh(
+            new THREE.ConeGeometry(0.85, 4.2, 5),
+            new THREE.MeshStandardMaterial({ color: '#422c1d', roughness: 0.9 }),
+          );
+          spike.position.set(p.x, p.y + 1.8, p.z);
+          vfx.spawnHazard({
+            kind: 'roots',
+            mesh: spike,
+            position: p,
+            radius: 2.3,
+            delay: 0.35 + i * 0.12,
+            duration: 0.55,
+            damage: baseAtk * 1.05,
+            owner: 'enemy',
+          });
+        }
+        audio.playSkillCast(0.75);
+        break;
+      }
+
+      case 'flower_field_debuff': {
+        e.attackCooldown = 4.2;
+        e.telegraphWarning = '供花展開：範囲内で移動・呪力回復低下';
+        e.telegraphTimer = 2.0;
+        const zone = new THREE.Mesh(
+          new THREE.CircleGeometry(7.2, 24),
+          new THREE.MeshBasicMaterial({
+            color: '#f472b6',
+            transparent: true,
+            opacity: 0.32,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          }),
+        );
+        zone.rotation.x = -Math.PI / 2;
+        zone.position.set(e.position.x, e.position.y + 0.08, e.position.z);
+        vfx.spawnHazard({
+          kind: 'flower_field',
+          mesh: zone,
+          position: e.position.clone(),
+          radius: 7.4,
+          delay: 0.2,
+          duration: 5.5,
+          damage: baseAtk * 0.25,
+          owner: 'enemy',
+        });
+        break;
+      }
+
+      case 'morph_blade_hammer': {
+        e.attackCooldown = 2.2;
+        vfx.spawnSlashArc(e.position, e.rig.root.rotation.y, '#38bdf8', 3.4);
+        if (dist < 6.8) {
+          callbacks.onEnemyMeleeHit(baseAtk * 1.25, '変形刃撃', true);
+        } else {
+          fireOrb(25, 0.72, baseAtk * 1.05, '#38bdf8', '変形遠距離斬撃', dir);
+        }
+        audio.playSlash(0.85);
+        break;
+      }
+
+      case 'summon_transfigured': {
+        e.attackCooldown = 4.5;
+        const count = this.enemies.filter((x) => x.alive && x.spec.id === 'transfigured_human').length;
+        if (count < 3) {
+          const offset = new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8);
+          this.spawn('transfigured_human', [e.position.x + offset.x, e.position.y, e.position.z + offset.z]);
+          vfx.spawnShockwave(e.position, '#38bdf8', 0.5, 4.5, 0.4);
+        } else {
+          fireOrb(22, 0.65, baseAtk, '#38bdf8', '無為転変弾', dir);
+        }
+        break;
+      }
+
+      case 'mahito_clone': {
+        e.attackCooldown = 3.2;
+        // Rapid side teleport dash + twin slash projectiles
+        const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar((Math.random() > 0.5 ? 1 : -1) * 6.5);
+        e.position.add(side);
+        fireOrb(24, 0.6, baseAtk * 0.9, '#38bdf8', '分身斬撃', dir);
+        vfx.spawnShockwave(e.position, '#38bdf8', 0.4, 3.2, 0.35);
+        break;
+      }
+
+      case 'boss_dismantle':
+      case 'dual_dismantle': {
+        e.attackCooldown = atk === 'dual_dismantle' ? 2.1 : 2.5;
+        const count = atk === 'dual_dismantle' ? 5 : 3;
+        for (let i = 0; i < count; i++) {
+          const spread = (i - (count - 1) * 0.5) * 0.16;
+          const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), spread);
+          const slashMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(2.6, 0.14, 0.45),
+            new THREE.MeshBasicMaterial({ color: '#ef4444' }),
+          );
+          slashMesh.position.copy(origin);
+          vfx.spawnProjectile({
+            owner: 'enemy',
+            kind: 'dismantle',
+            mesh: slashMesh,
+            position: origin.clone(),
+            velocity: d.multiplyScalar(34),
+            radius: 1.5,
+            damage: baseAtk * 0.92,
+            life: 2.0,
+            color: '#ef4444',
+            label: '解',
+            isEnemySkill: true,
+          });
+        }
+        audio.playSlash(1.25);
+        break;
+      }
+
+      case 'boss_cleave': {
+        e.attackCooldown = 2.6;
+        if (dist < 8.5) {
+          vfx.spawnSlashArc(targetPos, e.rig.root.rotation.y, '#dc2626', 3.6);
+          vfx.spawnSlashArc(targetPos, e.rig.root.rotation.y + 1.2, '#f8fafc', 3.2);
+          callbacks.onEnemyMeleeHit(baseAtk * 1.4, '捌', true);
+          audio.playSlash(1.4);
+        } else {
+          fireOrb(30, 0.7, baseAtk, '#dc2626', '解', dir);
+        }
+        break;
+      }
+
+      case 'boss_fuga': {
+        e.attackCooldown = 4.6;
+        e.telegraphWarning = '竈「開」— 極大炎矢に備えよ！';
+        e.telegraphTimer = 1.6;
+        callbacks.onCutin('呪いの王', '竈「開」', '#f97316');
+        const arrow = new THREE.Mesh(
+          new THREE.ConeGeometry(0.75, 4.2, 8),
+          new THREE.MeshBasicMaterial({ color: '#fb923c' }),
+        );
+        arrow.rotation.x = Math.PI / 2;
+        arrow.position.copy(origin);
+        vfx.spawnProjectile({
+          owner: 'enemy',
+          kind: 'fuga',
+          mesh: arrow,
+          position: origin.clone(),
+          velocity: dir.clone().multiplyScalar(28),
+          radius: 1.9,
+          damage: baseAtk * 1.9,
+          life: 2.8,
+          color: '#f97316',
+          label: '竈「開」',
+          isEnemySkill: true,
+          onExpire: (pos) => {
+            vfx.spawnExplosion(pos, '#f97316', 9.0, 0.75);
+            audio.playExplosion(1.3);
+          },
+        });
+        audio.playSkillCast(0.7);
+        break;
+      }
+
+      case 'world_cutting_slash': {
+        e.attackCooldown = 5.2;
+        e.telegraphWarning = '警告：世界を断つ斬撃（空間斬）— 軌道から離脱または破壊(C)！';
+        e.telegraphTimer = 1.8;
+        callbacks.onCutin('龍鱗・反発・番の流星', '世界を断つ斬撃', '#ef4444');
+        audio.playWarning();
+
+        const lane = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.4, 38),
+          new THREE.MeshBasicMaterial({
+            color: '#ef4444',
+            transparent: true,
+            opacity: 0.45,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          }),
+        );
+        lane.rotation.x = -Math.PI / 2;
+        lane.rotation.z = -Math.atan2(dir.x, dir.z);
+        const mid = e.position.clone().addScaledVector(dir, 18);
+        lane.position.set(mid.x, e.position.y + 0.14, mid.z);
+
+        vfx.spawnHazard({
+          kind: 'world_slash',
+          mesh: lane,
+          position: e.position.clone(),
+          direction: dir.clone(),
+          radius: 3.2,
+          delay: 1.45,
+          duration: 0.35,
+          damage: baseAtk * 2.45,
+          owner: 'enemy',
+          onDetonate: () => {
+            vfx.spawnBeam(origin, dir, 38, 1.35, '#ffffff', '#dc2626', 0.42);
+            audio.playGlassShatter();
+          },
+        });
+        break;
+      }
+    }
+  }
+
+  public clear(): void {
+    for (const e of this.enemies) {
+      this.scene.remove(e.rig.root);
+    }
+    this.enemies = [];
+  }
+}

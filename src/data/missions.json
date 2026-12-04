@@ -1,0 +1,114 @@
+[
+  {
+    "id": "m1_sugisawa_patrol",
+    "title": "杉沢第三高校・夜間祓除",
+    "gradeLabel": "4級〜3級",
+    "requiredGradeIndex": 0,
+    "areaId": "sugisawa_high",
+    "summary": "夜の校舎に発生した呪霊群と屋上の大型呪霊を祓除する。",
+    "enemies": [
+      { "enemyId": "minor_curse_g4", "pos": [-14, 0, 26] },
+      { "enemyId": "minor_curse_g4", "pos": [16, 0, 18] },
+      { "enemyId": "minor_curse_g2", "pos": [-4, 0, -4] }
+    ],
+    "boss": { "enemyId": "large_curse_midboss", "pos": [0, 13.6, -26] },
+    "rewardCrystals": 320,
+    "rewardXp": 180,
+    "unlocksGradeIndex": 1
+  },
+  {
+    "id": "m2_detention_finger",
+    "title": "霧の少年院・特級呪胎討伐",
+    "gradeLabel": "2級〜準特級",
+    "requiredGradeIndex": 0,
+    "areaId": "detention_center",
+    "summary": "濃霧の少年院に発生した特級呪霊・指の呪胎を討伐する。領域チュートリアル戦。",
+    "enemies": [
+      { "enemyId": "minor_curse_g2", "pos": [-16, 0, 32] },
+      { "enemyId": "minor_curse_g2", "pos": [18, 0, 24] }
+    ],
+    "boss": { "enemyId": "finger_bearer", "pos": [0, 0, -14] },
+    "rewardCrystals": 480,
+    "rewardXp": 320,
+    "dropToolId": "black_rope",
+    "unlocksGradeIndex": 2
+  },
+  {
+    "id": "m3_shibuya_hanami",
+    "title": "渋谷事変・森の災厄『花御』",
+    "gradeLabel": "準1級",
+    "requiredGradeIndex": 1,
+    "areaId": "shibuya_night",
+    "summary": "渋谷に現れた特級呪霊・花御の硬い外殻を黒閃や破壊技で砕き、朶頤光海を攻略せよ。",
+    "enemies": [
+      { "enemyId": "minor_curse_g2", "pos": [-20, 0, 48] },
+      { "enemyId": "minor_curse_g2", "pos": [20, 0, 44] }
+    ],
+    "boss": { "enemyId": "hanami", "pos": [0, 0, -24] },
+    "rewardCrystals": 650,
+    "rewardXp": 460,
+    "dropToolId": "playful_cloud",
+    "unlocksGradeIndex": 3
+  },
+  {
+    "id": "m4_shibuya_jogo",
+    "title": "渋谷事変・焦熱『漏瑚』",
+    "gradeLabel": "1級",
+    "requiredGradeIndex": 1,
+    "areaId": "shibuya_night",
+    "summary": "火礫蟲・極ノ番「隕」・蓋棺鉄囲山を操る特級呪霊・漏瑚を渋谷ビル群で迎え撃て。",
+    "enemies": [
+      { "enemyId": "minor_curse_g2", "pos": [-18, 0, 46] },
+      { "enemyId": "minor_curse_g2", "pos": [22, 0, 38] }
+    ],
+    "boss": { "enemyId": "jogo", "pos": [0, 0, -28] },
+    "rewardCrystals": 780,
+    "rewardXp": 580,
+    "dropToolId": "inverted_spear",
+    "unlocksGradeIndex": 4
+  },
+  {
+    "id": "m5_shibuya_mahito",
+    "title": "渋谷事変・無為転変『真人』",
+    "gradeLabel": "1級上位",
+    "requiredGradeIndex": 2,
+    "areaId": "shibuya_night",
+    "summary": "改造人間と分身を操り、HP50%以下で遍殺即霊体へ変身する特級呪霊・真人を祓え。",
+    "enemies": [
+      { "enemyId": "transfigured_human", "pos": [-14, 0, 44] },
+      { "enemyId": "transfigured_human", "pos": [14, 0, 44] }
+    ],
+    "boss": { "enemyId": "mahito", "pos": [0, 0, -30] },
+    "rewardCrystals": 900,
+    "rewardXp": 700,
+    "dropToolId": "split_soul_katana",
+    "unlocksGradeIndex": 4
+  },
+  {
+    "id": "m6_shibuya_sukuna15",
+    "title": "渋谷事変・伏魔御廚子『宿儺（15本指）』",
+    "gradeLabel": "特級",
+    "requiredGradeIndex": 3,
+    "areaId": "shibuya_night",
+    "summary": "解・捌・竈「開」、そして閉じない領域『伏魔御廚子』を放つ15本指の両面宿儺との激闘。",
+    "enemies": [],
+    "boss": { "enemyId": "sukuna_15f", "pos": [0, 0, -30] },
+    "rewardCrystals": 1200,
+    "rewardXp": 950,
+    "dropToolId": "chain_thousand_miles",
+    "unlocksGradeIndex": 5
+  },
+  {
+    "id": "m7_shinjuku_true_sukuna",
+    "title": "新宿人外魔境決戦・完全体『両面宿儺』",
+    "gradeLabel": "特級・最終決戦",
+    "requiredGradeIndex": 4,
+    "areaId": "shinjuku_showdown",
+    "summary": "4本腕の完全体・両面宿儺が放つ『世界を断つ斬撃』と最上位『伏魔御廚子』を制する最終任務。",
+    "enemies": [],
+    "boss": { "enemyId": "sukuna_true", "pos": [0, 0, -34] },
+    "rewardCrystals": 2000,
+    "rewardXp": 1600,
+    "unlocksGradeIndex": 5
+  }
+]

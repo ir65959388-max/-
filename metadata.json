@@ -1,0 +1,8 @@
+{
+  "name": "Project TOBARI",
+  "description": "現代呪術セミオープン3DアクションRPG — 6人の術師、黒閃・反転術式・領域展開と押し合い、特級ボス6戦をブラウザで完全再現。",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

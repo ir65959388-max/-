@@ -1,0 +1,188 @@
+import {
+  CHARACTERS,
+  CURSED_TOOLS,
+  GRADE_NAMES,
+  type SaveData,
+} from '../data';
+
+const STORAGE_KEY = 'project_tobari_save_v1';
+
+function createDefaultSave(): SaveData {
+  const charRefinement: Record<string, number> = {};
+  for (const c of CHARACTERS) {
+    charRefinement[c.id] = 1;
+  }
+  return {
+    crystals: 400,
+    xp: 0,
+    gradeIndex: 0,
+    selectedCharId: 'irena_oc',
+    equippedToolId: 'slaughter_demon',
+    equippedVowIds: ['reveal_hand'],
+    ownedToolIds: CURSED_TOOLS.filter((t) => t.ownedByDefault).map((t) => t.id),
+    charRefinement,
+    clearedMissionIds: [],
+    sfxVolume: 0.55,
+    unlockAllMissionsDebug: false,
+  };
+}
+
+export class SaveManager {
+  private data: SaveData;
+
+  constructor() {
+    this.data = this.load();
+  }
+
+  private load(): SaveData {
+    const def = createDefaultSave();
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return def;
+      const parsed = JSON.parse(raw) as Partial<SaveData>;
+      const merged: SaveData = {
+        ...def,
+        ...parsed,
+        charRefinement: { ...def.charRefinement, ...(parsed.charRefinement ?? {}) },
+        ownedToolIds: Array.from(new Set([...def.ownedToolIds, ...(parsed.ownedToolIds ?? [])])),
+        equippedVowIds: (parsed.equippedVowIds ?? def.equippedVowIds).slice(0, 2),
+        clearedMissionIds: parsed.clearedMissionIds ?? [],
+      };
+      return merged;
+    } catch {
+      return def;
+    }
+  }
+
+  public save(): void {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+    } catch {
+      // ignore storage quota issues
+    }
+  }
+
+  public getData(): SaveData {
+    return {
+      ...this.data,
+      charRefinement: { ...this.data.charRefinement },
+      ownedToolIds: [...this.data.ownedToolIds],
+      equippedVowIds: [...this.data.equippedVowIds],
+      clearedMissionIds: [...this.data.clearedMissionIds],
+    };
+  }
+
+  public getGradeName(): string {
+    return GRADE_NAMES[Math.min(this.data.gradeIndex, GRADE_NAMES.length - 1)];
+  }
+
+  public getRefinementLv(charId: string): number {
+    return this.data.charRefinement[charId] ?? 1;
+  }
+
+  public getRefinementCost(charId: string): number {
+    const lv = this.getRefinementLv(charId);
+    return 180 + (lv - 1) * 140;
+  }
+
+  public selectCharacter(charId: string): void {
+    if (!CHARACTERS.some((c) => c.id === charId)) return;
+    this.data.selectedCharId = charId;
+    this.save();
+  }
+
+  public equipTool(toolId: string): boolean {
+    if (!this.data.ownedToolIds.includes(toolId)) return false;
+    this.data.equippedToolId = toolId;
+    this.save();
+    return true;
+  }
+
+  public buyTool(toolId: string): { ok: boolean; reason?: string } {
+    const tool = CURSED_TOOLS.find((t) => t.id === toolId);
+    if (!tool) return { ok: false, reason: '不明な呪具です' };
+    if (this.data.ownedToolIds.includes(toolId)) return { ok: false, reason: '所持済みです' };
+    if (this.data.crystals < tool.price) return { ok: false, reason: '呪力結晶が不足しています' };
+    this.data.crystals -= tool.price;
+    this.data.ownedToolIds.push(toolId);
+    this.data.equippedToolId = toolId;
+    this.save();
+    return { ok: true };
+  }
+
+  public upgradeRefinement(charId: string): { ok: boolean; newLv?: number; reason?: string } {
+    const lv = this.getRefinementLv(charId);
+    if (lv >= 10) return { ok: false, reason: '最大洗練度（Lv.10）に達しています' };
+    const cost = this.getRefinementCost(charId);
+    if (this.data.crystals < cost) return { ok: false, reason: '呪力結晶が不足しています' };
+    this.data.crystals -= cost;
+    this.data.charRefinement[charId] = lv + 1;
+    this.save();
+    return { ok: true, newLv: lv + 1 };
+  }
+
+  public toggleVow(vowId: string): void {
+    const idx = this.data.equippedVowIds.indexOf(vowId);
+    if (idx >= 0) {
+      this.data.equippedVowIds.splice(idx, 1);
+    } else {
+      if (this.data.equippedVowIds.length >= 2) {
+        this.data.equippedVowIds.shift();
+      }
+      this.data.equippedVowIds.push(vowId);
+    }
+    this.save();
+  }
+
+  public addTestCrystals(amount = 1000): void {
+    this.data.crystals += amount;
+    this.save();
+  }
+
+  public setUnlockAllMissionsDebug(enabled: boolean): void {
+    this.data.unlockAllMissionsDebug = enabled;
+    this.save();
+  }
+
+  public setSfxVolume(vol: number): void {
+    this.data.sfxVolume = Math.max(0, Math.min(1, vol));
+    this.save();
+  }
+
+  public recordMissionVictory(params: {
+    missionId: string;
+    crystals: number;
+    xp: number;
+    dropToolId?: string;
+    unlocksGradeIndex: number;
+  }): { droppedToolName?: string; promotedGrade?: string } {
+    this.data.crystals += params.crystals;
+    this.data.xp += params.xp;
+    if (!this.data.clearedMissionIds.includes(params.missionId)) {
+      this.data.clearedMissionIds.push(params.missionId);
+    }
+
+    let promotedGrade: string | undefined;
+    if (params.unlocksGradeIndex > this.data.gradeIndex) {
+      this.data.gradeIndex = Math.min(GRADE_NAMES.length - 1, params.unlocksGradeIndex);
+      promotedGrade = GRADE_NAMES[this.data.gradeIndex];
+    }
+
+    let droppedToolName: string | undefined;
+    if (params.dropToolId && !this.data.ownedToolIds.includes(params.dropToolId)) {
+      const tool = CURSED_TOOLS.find((t) => t.id === params.dropToolId);
+      if (tool) {
+        this.data.ownedToolIds.push(tool.id);
+        droppedToolName = tool.name;
+      }
+    }
+
+    this.save();
+    return { droppedToolName, promotedGrade };
+  }
+
+  public resetAll(): void {
+    this.data = createDefaultSave();
+    this.save();
+  }
+}

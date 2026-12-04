@@ -1,0 +1,1077 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  getAreaById,
+  getCharacterById,
+  getEnemyById,
+  getMissionById,
+  type AreaSpec,
+  type CharacterSpec,
+  type CutinEvent,
+  type FloatingDamageEvent,
+  type HudSnapshot,
+  type IrenaWeaponForm,
+  type MissionResultState,
+  type MissionSpec,
+  type SandboxState,
+  type SaveData,
+} from '../data';
+import { AudioSynth } from './AudioSynth';
+import { InputManager } from './InputManager';
+import { SaveManager } from './SaveManager';
+import { createProceduralTextures, type ProceduralTextureSet } from '../world/ProceduralTextures';
+import { PhysicsAABB } from '../world/PhysicsAABB';
+import { AreaBuilder, type HubStation } from '../world/AreaBuilder';
+import { TobariSystem } from '../world/TobariSystem';
+import { ZaneiSystem } from '../world/ZaneiSystem';
+import { PlayerController } from '../entities/PlayerController';
+import { ShikigamiManager } from '../entities/ShikigamiManager';
+import { EnemyAIManager, type EnemyInstance } from '../entities/EnemyAI';
+import { VfxSystem } from '../combat/VfxSystem';
+import { DomainSystem } from '../combat/DomainSystem';
+import { CombatSystem } from '../combat/CombatSystem';
+
+export interface EngineListeners {
+  onHudUpdate: (snapshot: HudSnapshot) => void;
+  onSaveUpdate: (save: SaveData) => void;
+  onFloatingDamage: (ev: FloatingDamageEvent) => void;
+  onCutin: (ev: CutinEvent) => void;
+  onToggleMenu: () => void;
+  onToggleSandbox: () => void;
+  onCloseOverlays: () => void;
+}
+
+const _projVec = new THREE.Vector3();
+
+function detectSoftwareWebGL(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch {
+    return true;
+  }
+}
+
+export class GameEngine {
+  private container: HTMLElement;
+  private listeners: EngineListeners;
+  private isSoftwareGl: boolean;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private clock = new THREE.Clock();
+
+  private audio = new AudioSynth();
+  private input = new InputManager();
+  private saveManager = new SaveManager();
+  private textures: ProceduralTextureSet;
+  private physics = new PhysicsAABB();
+  private areaBuilder: AreaBuilder;
+  private tobari = new TobariSystem();
+  private zanei = new ZaneiSystem();
+  private vfx: VfxSystem;
+  private domain: DomainSystem;
+  private player: PlayerController;
+  private shikigami: ShikigamiManager;
+  private enemies: EnemyAIManager;
+  private combat: CombatSystem;
+
+  private currentAreaRoot: THREE.Group | null = null;
+  private currentArea: AreaSpec;
+  private hubStations: HubStation[] = [];
+  private activeMission: MissionSpec | null = null;
+  private missionTimer = 0;
+  private missionResult: MissionResultState | null = null;
+  private mode: 'hub' | 'mission' = 'hub';
+
+  private lockedEnemyId: number | null = null;
+  private hudThrottle = 0;
+  private tobariProgress = 0;
+  private nextEventId = 1;
+  private frameId = 0;
+  private destroyed = false;
+  private menuOpen = false;
+  private elapsed = 0;
+
+  constructor(container: HTMLElement, listeners: EngineListeners) {
+    this.container = container;
+    this.listeners = listeners;
+    this.isSoftwareGl = detectSoftwareWebGL();
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    this.renderer.setSize(width, height);
+    this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
+    container.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    // Procedural studio IBL reflection for metallic cursed tools, obsidian coat, and gold kintsugi
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+
+    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.15, 520);
+
+    this.textures = createProceduralTextures(this.renderer);
+    this.areaBuilder = new AreaBuilder(this.textures);
+    this.vfx = new VfxSystem(this.scene, this.physics);
+    this.domain = new DomainSystem(this.scene, this.textures);
+    this.shikigami = new ShikigamiManager(this.scene);
+    this.enemies = new EnemyAIManager(this.scene, this.textures.contactShadow, this.isSoftwareGl);
+
+    const saveData = this.saveManager.getData();
+    this.audio.setVolume(saveData.sfxVolume);
+    const charSpec = getCharacterById(saveData.selectedCharId);
+
+    this.player = new PlayerController(
+      this.scene,
+      charSpec,
+      this.textures.contactShadow,
+      this.isSoftwareGl,
+    );
+    this.combat = new CombatSystem(
+      charSpec,
+      saveData.equippedToolId,
+      saveData.equippedVowIds,
+      this.saveManager.getRefinementLv(charSpec.id),
+      saveData.gradeIndex,
+    );
+
+    this.currentArea = getAreaById('hub_jujutsu_high');
+    this.loadHub();
+
+    this.input.bind(this.renderer.domElement, () => {
+      this.audio.unlock();
+      this.emitHudSnapshot();
+    });
+    window.addEventListener('resize', this.handleResize);
+    this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+
+    if (!this.isSoftwareGl) {
+      this.renderer.compile(this.scene, this.camera);
+    }
+
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+    this.emitHudSnapshot();
+    this.startLoop();
+  }
+
+  private handleResize = (): void => {
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  };
+
+  private handleContextLost = (e: Event): void => {
+    e.preventDefault();
+  };
+
+  private clearCurrentArea(): void {
+    this.domain.clearDomain();
+    this.tobari.clear(this.scene);
+    this.zanei.clear(this.scene);
+    this.vfx.clearAll();
+    this.shikigami.clear();
+    this.enemies.clear();
+    this.lockedEnemyId = null;
+    if (this.currentAreaRoot) {
+      this.scene.remove(this.currentAreaRoot);
+      this.currentAreaRoot = null;
+    }
+  }
+
+  public loadHub(): void {
+    this.clearCurrentArea();
+    this.mode = 'hub';
+    this.activeMission = null;
+    this.missionResult = null;
+    this.missionTimer = 0;
+    this.tobariProgress = 0;
+
+    const hubArea = getAreaById('hub_jujutsu_high');
+    this.currentArea = hubArea;
+    const built = this.areaBuilder.build(hubArea, this.scene, this.physics, this.isSoftwareGl);
+    this.currentAreaRoot = built.root;
+    this.hubStations = built.hubStations;
+    this.domain.captureBaseEnvironment();
+
+    this.player.setSpawn(hubArea.spawnPoint);
+    this.syncLoadoutToSystems(true);
+
+    // Immortal Training Dummy in courtyard for testing combos, Black Flash, RCT, Skills, Domain / Chaos Mode
+    this.enemies.spawn('training_dummy', [0, 0, -4]);
+    this.emitHudSnapshot();
+  }
+
+  public startMission(missionId: string): void {
+    this.audio.unlock();
+    const mission = getMissionById(missionId);
+    const area = getAreaById(mission.areaId);
+
+    this.clearCurrentArea();
+    this.mode = 'mission';
+    this.activeMission = mission;
+    this.missionResult = null;
+    this.missionTimer = 0;
+    this.tobariProgress = 0;
+    this.currentArea = area;
+    this.hubStations = [];
+
+    const built = this.areaBuilder.build(area, this.scene, this.physics, this.isSoftwareGl);
+    this.currentAreaRoot = built.root;
+    this.domain.captureBaseEnvironment();
+
+    this.player.setSpawn(area.spawnPoint);
+    this.syncLoadoutToSystems(true);
+
+    // Drop the black Tobari dome & build Zanei trail
+    this.tobari.start(this.scene, area.size, area.fogDensity, area.tobariFogDensity);
+    this.zanei.setup(this.scene, area.zaneiWaypoints);
+    this.audio.playTobariDrop();
+
+    // Spawn mission curses & Special Grade Boss
+    for (const sp of mission.enemies) {
+      this.enemies.spawn(sp.enemyId, sp.pos);
+    }
+    this.enemies.spawn(mission.boss.enemyId, mission.boss.pos);
+
+    this.setMenuOpen(false);
+    this.combat.sandbox.enabled = false;
+    this.emitCutin('闇より出でて闇より黒く', `帳降下 — ${area.name}`, '#a855f7');
+    this.emitHudSnapshot();
+  }
+
+  public loadFreeBattleArea(areaId: string): void {
+    this.audio.unlock();
+    const area = getAreaById(areaId);
+    this.clearCurrentArea();
+    this.mode = 'hub';
+    this.activeMission = null;
+    this.missionResult = null;
+    this.missionTimer = 0;
+    this.tobariProgress = 0;
+    this.currentArea = area;
+    this.combat.sandbox.enabled = true;
+
+    const built = this.areaBuilder.build(area, this.scene, this.physics, this.isSoftwareGl);
+    this.currentAreaRoot = built.root;
+    this.hubStations = area.isHub ? built.hubStations : [];
+    this.domain.captureBaseEnvironment();
+
+    this.player.setSpawn(area.spawnPoint);
+    this.syncLoadoutToSystems(true);
+    this.combat.domainGauge = 100;
+
+    // Place a training dummy ahead of spawn so players can test combos immediately
+    const dummyPos: [number, number, number] = [
+      area.spawnPoint[0],
+      area.spawnPoint[1],
+      area.spawnPoint[2] - 12,
+    ];
+    this.enemies.spawn('training_dummy', dummyPos);
+    this.audio.playUiClick();
+    this.emitCutin('フリーバトル舞台切替', area.name, '#f5d061');
+    this.emitHudSnapshot();
+  }
+
+  private syncLoadoutToSystems(resetVitals: boolean): void {
+    const save = this.saveManager.getData();
+    const charSpec = getCharacterById(save.selectedCharId);
+    this.player.setCharacter(charSpec);
+    this.combat.reconfigure(
+      charSpec,
+      save.equippedToolId,
+      save.equippedVowIds,
+      this.saveManager.getRefinementLv(charSpec.id),
+      save.gradeIndex,
+      resetVitals,
+    );
+  }
+
+  // ===== Public UI Control Actions =====
+  public setMenuOpen(open: boolean): void {
+    this.menuOpen = open;
+    this.input.setMenuOpen(open);
+    this.emitHudSnapshot();
+  }
+
+  public requestPointerLock(): void {
+    this.audio.unlock();
+    this.input.requestPointerLock();
+  }
+
+  public selectCharacter(charId: string): void {
+    this.audio.unlock();
+    this.audio.playUiClick();
+    this.saveManager.selectCharacter(charId);
+    this.syncLoadoutToSystems(true);
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+    this.emitHudSnapshot();
+  }
+
+  public equipTool(toolId: string): void {
+    this.audio.unlock();
+    if (this.saveManager.equipTool(toolId)) {
+      this.audio.playUiClick();
+      this.syncLoadoutToSystems(false);
+      this.listeners.onSaveUpdate(this.saveManager.getData());
+      this.emitHudSnapshot();
+    }
+  }
+
+  public buyTool(toolId: string): { ok: boolean; reason?: string } {
+    this.audio.unlock();
+    const res = this.saveManager.buyTool(toolId);
+    if (res.ok) {
+      this.audio.playRctBurst();
+      this.syncLoadoutToSystems(false);
+      this.listeners.onSaveUpdate(this.saveManager.getData());
+      this.emitHudSnapshot();
+    }
+    return res;
+  }
+
+  public upgradeRefinement(charId: string): { ok: boolean; newLv?: number; reason?: string } {
+    this.audio.unlock();
+    const res = this.saveManager.upgradeRefinement(charId);
+    if (res.ok) {
+      this.audio.playRctBurst();
+      this.syncLoadoutToSystems(false);
+      this.listeners.onSaveUpdate(this.saveManager.getData());
+      this.emitHudSnapshot();
+    }
+    return res;
+  }
+
+  public toggleVow(vowId: string): void {
+    this.audio.unlock();
+    this.audio.playUiClick();
+    this.saveManager.toggleVow(vowId);
+    this.syncLoadoutToSystems(false);
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+    this.emitHudSnapshot();
+  }
+
+  public addTestCrystals(): void {
+    this.audio.unlock();
+    this.audio.playRctBurst();
+    this.saveManager.addTestCrystals(1000);
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+    this.emitHudSnapshot();
+  }
+
+  public setUnlockAllMissionsDebug(enabled: boolean): void {
+    this.saveManager.setUnlockAllMissionsDebug(enabled);
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+  }
+
+  public setSfxVolume(vol: number): void {
+    this.audio.setVolume(vol);
+    this.saveManager.setSfxVolume(vol);
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+  }
+
+  public resetSave(): void {
+    this.saveManager.resetAll();
+    this.loadHub();
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+  }
+
+  public fillDomainGaugeHub(): void {
+    this.combat.domainGauge = 100;
+    this.combat.ce = this.combat.maxCe;
+    this.combat.burnoutTimer = 0;
+    this.audio.playUiClick();
+    this.emitHudSnapshot();
+  }
+
+  public setIrenaWeaponForm(form: IrenaWeaponForm): void {
+    this.audio.unlock();
+    this.combat.switchIrenaWeaponForm(form, this.player, this.vfx, this.audio);
+    this.emitHudSnapshot();
+  }
+
+  public setSandboxOption(patch: Partial<SandboxState>): void {
+    this.audio.unlock();
+    this.audio.playUiClick();
+    this.combat.sandbox = {
+      ...this.combat.sandbox,
+      ...patch,
+      enabled: true,
+    };
+    if (patch.infiniteCe) {
+      this.combat.ce = this.combat.maxCe;
+    }
+    if (patch.godMode) {
+      this.combat.hp = this.combat.maxHp;
+    }
+    if (patch.infiniteChaos) {
+      this.combat.domainGauge = 100;
+      this.combat.burnoutTimer = 0;
+    }
+    this.emitHudSnapshot();
+  }
+
+  public restorePlayerVitalsSandbox(): void {
+    this.audio.unlock();
+    this.combat.sandbox.enabled = true;
+    this.combat.hp = this.combat.maxHp;
+    this.combat.ce = this.combat.maxCe;
+    this.combat.domainGauge = 100;
+    this.combat.burnoutTimer = 0;
+    this.audio.playRctBurst();
+    this.vfx.spawnRctPositiveBurst(this.player.position);
+    this.emitHudSnapshot();
+  }
+
+  public spawnSandboxEnemy(enemyId: string): void {
+    this.audio.unlock();
+    this.combat.sandbox.enabled = true;
+    const spec = getEnemyById(enemyId);
+    const fwd = this.player.getForwardVector();
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const dist = spec.isBoss ? 11.5 : 8.5;
+    const scatter = (Math.random() - 0.5) * 6.0;
+    const spawnPos = this.player.position
+      .clone()
+      .addScaledVector(fwd, dist)
+      .addScaledVector(right, scatter);
+    const groundY = Math.max(0, this.player.position.y);
+    const inst = this.enemies.spawn(enemyId, [spawnPos.x, groundY, spawnPos.z]);
+    this.vfx.spawnMagicSigil(inst.position.clone(), spec.isBoss ? 4.8 : 2.6, spec.accentColor, 0.75, false);
+    this.vfx.spawnSparkBurst(
+      inst.position.clone().add(new THREE.Vector3(0, 1.4, 0)),
+      18,
+      spec.accentColor,
+      '#ffffff',
+      10,
+      3.0,
+      0.45,
+    );
+    this.audio.playSkillCast(spec.isBoss ? 0.72 : 1.1);
+    if (spec.isBoss) {
+      this.emitCutin('フリーバトル召喚', `${spec.name} 顕現`, spec.accentColor);
+    }
+    this.emitHudSnapshot();
+  }
+
+  public clearSandboxEnemies(): void {
+    this.audio.unlock();
+    this.enemies.clearNonDummyEnemies();
+    if (this.domain.activeDomain?.owner === 'enemy') {
+      this.domain.clearDomain();
+    }
+    this.lockedEnemyId = null;
+    this.audio.playGlassShatter();
+    this.emitHudSnapshot();
+  }
+
+  // ===== Internal Events & Loop =====
+  private emitCutin(subtitle: string, title: string, accent: string): void {
+    this.listeners.onCutin({
+      id: this.nextEventId++,
+      subtitle,
+      title,
+      accent,
+    });
+  }
+
+  private emitFloatingDamage(
+    worldPos: THREE.Vector3,
+    value: number,
+    color: string,
+    label?: string,
+    isCritical?: boolean,
+  ): void {
+    _projVec.copy(worldPos).project(this.camera);
+    if (_projVec.z > 1) return;
+    const x = (_projVec.x * 0.5 + 0.5) * 100;
+    const y = (-_projVec.y * 0.5 + 0.5) * 100;
+    if (x < 2 || x > 98 || y < 2 || y > 98) return;
+    this.listeners.onFloatingDamage({
+      id: this.nextEventId++,
+      value,
+      label,
+      color,
+      x,
+      y,
+      isCritical,
+    });
+  }
+
+  private getLockedEnemy(): EnemyInstance | null {
+    if (this.lockedEnemyId === null) return null;
+    const found = this.enemies.enemies.find((e) => e.id === this.lockedEnemyId && e.alive);
+    if (!found) {
+      this.lockedEnemyId = null;
+      return null;
+    }
+    return found;
+  }
+
+  private cycleLockOn(): void {
+    const candidates = this.enemies
+      .getAllTargets()
+      .filter((e) => e.position.distanceTo(this.player.position) < 65)
+      .sort(
+        (a, b) =>
+          a.position.distanceToSquared(this.player.position) -
+          b.position.distanceToSquared(this.player.position),
+      );
+    if (candidates.length === 0) {
+      this.lockedEnemyId = null;
+      return;
+    }
+    if (this.lockedEnemyId === null) {
+      this.lockedEnemyId = candidates[0].id;
+    } else {
+      const idx = candidates.findIndex((c) => c.id === this.lockedEnemyId);
+      if (idx === -1 || idx === candidates.length - 1) {
+        this.lockedEnemyId = null;
+      } else {
+        this.lockedEnemyId = candidates[idx + 1].id;
+      }
+    }
+    this.audio.playUiClick();
+  }
+
+  private completeMission(victory: boolean): void {
+    if (this.missionResult || !this.activeMission) return;
+
+    if (victory) {
+      if (this.combat.sandbox.enabled) {
+        this.missionResult = {
+          victory: true,
+          missionTitle: `${this.activeMission.title}（フリーバトル）`,
+          rewardCrystals: 0,
+          rewardXp: 0,
+          elapsedSec: this.missionTimer,
+        };
+        this.audio.playRctBurst();
+        this.emitCutin('フリーバトル完了', this.activeMission.title, '#f5d061');
+      } else {
+        const mult = this.combat.getCrystalMultiplier();
+        const crystals = Math.round(this.activeMission.rewardCrystals * mult);
+        const xp = this.activeMission.rewardXp;
+        const rec = this.saveManager.recordMissionVictory({
+          missionId: this.activeMission.id,
+          crystals,
+          xp,
+          dropToolId: this.activeMission.dropToolId,
+          unlocksGradeIndex: this.activeMission.unlocksGradeIndex,
+        });
+        this.missionResult = {
+          victory: true,
+          missionTitle: this.activeMission.title,
+          rewardCrystals: crystals,
+          rewardXp: xp,
+          droppedToolName: rec.droppedToolName,
+          promotedGrade: rec.promotedGrade,
+          elapsedSec: this.missionTimer,
+        };
+        this.audio.playRctBurst();
+        this.emitCutin('任務完了・祓除成功', this.activeMission.title, '#22c55e');
+        this.listeners.onSaveUpdate(this.saveManager.getData());
+      }
+    } else {
+      this.missionResult = {
+        victory: false,
+        missionTitle: this.activeMission.title,
+        rewardCrystals: 0,
+        rewardXp: 0,
+        elapsedSec: this.missionTimer,
+      };
+      this.emitCutin('任務失敗', '呪術高専へ緊急撤退', '#ef4444');
+    }
+
+    if (document.pointerLockElement) {
+      try {
+        document.exitPointerLock();
+      } catch {
+        // ignore
+      }
+    }
+    this.emitHudSnapshot();
+  }
+
+  private startLoop(): void {
+    const afterDraw = (cb: () => void) => {
+      const gl = this.renderer.getContext() as WebGL2RenderingContext;
+      if (gl && typeof gl.fenceSync === 'function') {
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          if (this.destroyed) return;
+          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            this.frameId = window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            this.frameId = window.setTimeout(cb, 80);
+          }
+        };
+        this.frameId = window.setTimeout(poll, 5);
+      } else {
+        this.frameId = window.setTimeout(cb, 80);
+      }
+    };
+
+    const tick = () => {
+      if (this.destroyed) return;
+      const rawDt = Math.min(0.05, this.clock.getDelta());
+      this.stepSimulation(rawDt);
+      this.renderer.render(this.scene, this.camera);
+
+      if (this.isSoftwareGl) {
+        afterDraw(tick);
+      } else {
+        this.frameId = requestAnimationFrame(tick);
+      }
+    };
+
+    if (this.isSoftwareGl) {
+      this.frameId = window.setTimeout(tick, 16);
+    } else {
+      this.frameId = requestAnimationFrame(tick);
+    }
+  }
+
+  private stepSimulation(dt: number): void {
+    this.input.updateHoldTimers(dt);
+
+    // M key toggles Hub Menu, B key toggles Free Battle Sandbox Drawer, Escape closes overlays
+    if (this.input.wasPressed('KeyM') && this.mode === 'hub') {
+      this.listeners.onToggleMenu();
+    } else if (this.input.wasPressed('KeyB') && !this.missionResult) {
+      this.listeners.onToggleSandbox();
+    } else if (this.menuOpen && this.input.wasPressed('Escape')) {
+      this.listeners.onCloseOverlays();
+    }
+
+    if (!this.menuOpen && !this.missionResult) {
+      // Hitstop freeze frame (Black Flash 90ms impact!)
+      if (this.combat.hitstopTimer > 0) {
+        this.combat.hitstopTimer = Math.max(0, this.combat.hitstopTimer - dt);
+        this.input.endFrame();
+        return;
+      }
+
+      this.elapsed += dt;
+
+      if (this.mode === 'mission') {
+        this.missionTimer += dt;
+        const limit = this.combat.getMissionTimeLimit();
+        if (limit !== null && this.missionTimer >= limit) {
+          this.completeMission(false);
+        }
+      }
+
+      if (this.input.wasPressed('Tab')) {
+        this.cycleLockOn();
+      }
+
+      const lockedEnemy = this.getLockedEnemy();
+      const lockedPos = lockedEnemy
+        ? lockedEnemy.position.clone().add(new THREE.Vector3(0, 1.3 * lockedEnemy.spec.scale, 0))
+        : null;
+
+      // Update Player
+      this.player.update(
+        dt,
+        this.elapsed,
+        this.input,
+        this.physics,
+        this.audio,
+        this.camera,
+        lockedPos,
+        (c) => this.combat.canSpendCe(c),
+        (c) => this.combat.spendCe(c),
+        Boolean(this.domain.clash?.active),
+      );
+
+      // Keep Irena's orbiting floating swords smoothly arrayed behind her shoulders
+      this.vfx.updateOrbitObjects(dt, this.elapsed, this.player.position, this.player.yaw);
+
+      // Update Tobari & Zanei
+      this.tobariProgress = this.tobari.update(
+        dt,
+        this.elapsed,
+        this.scene,
+        Boolean(this.domain.activeDomain),
+      );
+      const zaneiActive = this.input.isDown('KeyV');
+      const bossOrNearest = this.enemies.getBoss() ?? this.enemies.getAliveCombatEnemies()[0] ?? null;
+      this.zanei.update(
+        dt,
+        this.elapsed,
+        zaneiActive,
+        this.player.position,
+        bossOrNearest ? bossOrNearest.position : null,
+      );
+
+      const combatCbs = {
+        onFloatingDamage: (pos: THREE.Vector3, val: number, col: string, label?: string, crit?: boolean) =>
+          this.emitFloatingDamage(pos, val, col, label, crit),
+        onCutin: (sub: string, title: string, accent: string) => this.emitCutin(sub, title, accent),
+        onPlayerDefeated: () => {
+          if (this.mode === 'mission') {
+            this.completeMission(false);
+          } else {
+            this.combat.hp = this.combat.maxHp;
+          }
+        },
+      };
+
+      // Update Combat & Skills
+      this.combat.update(
+        dt,
+        this.missionTimer,
+        this.mode === 'hub',
+        this.input,
+        this.player,
+        this.enemies,
+        this.shikigami,
+        this.vfx,
+        this.domain,
+        this.audio,
+        lockedEnemy,
+        combatCbs,
+      );
+
+      // Update Shikigami (Megumi)
+      this.shikigami.update(
+        dt,
+        this.elapsed,
+        this.enemies.getAllTargets().map((e) => ({
+          id: e.id,
+          position: e.position,
+          alive: e.alive,
+          isDummy: e.spec.isDummy,
+        })),
+        (targetId, dmg, hitPos, label, color) => {
+          const target = this.enemies.enemies.find((e) => e.id === targetId && e.alive);
+          if (!target) return;
+          const res = this.enemies.applyDamage(target, dmg, {}, this.audio, this.vfx, combatCbs.onCutin);
+          this.combat.registerHitChain();
+          this.emitFloatingDamage(hitPos, res.dealt, color, label);
+          this.vfx.spawnSlashArc(target.position, Math.random() * 6, color, 1.8);
+        },
+      );
+
+      // Update Enemies & 6 Special Grade Bosses
+      this.enemies.update(
+        dt,
+        this.elapsed,
+        this.player.position,
+        this.shikigami.getTauntPosition(),
+        zaneiActive,
+        this.combat.getEnemyAggroMultiplier(),
+        this.physics,
+        this.vfx,
+        this.domain,
+        this.audio,
+        {
+          onEnemyMeleeHit: (dmg, label, isSkill) => {
+            this.combat.receivePlayerDamage(
+              dmg,
+              label,
+              { isEnemySkill: isSkill },
+              this.player,
+              this.enemies,
+              this.vfx,
+              this.domain,
+              this.audio,
+              combatCbs,
+            );
+          },
+          onCutin: combatCbs.onCutin,
+        },
+        this.combat.sandbox.freezeAi,
+      );
+
+      // Update Domain System & Sure-Hit Effects
+      this.domain.update(dt, this.elapsed, this.player.position, this.audio, this.vfx, {
+        onClashWin: (domainName) => {
+          this.emitCutin('領域の押し合い勝利！', `${domainName} が敵領域を粉砕！`, '#38bdf8');
+          const boss = this.enemies.getBoss();
+          if (boss) boss.stunTimer = Math.max(boss.stunTimer, 4.0);
+        },
+        onClashLose: () => {
+          this.combat.burnoutTimer = 6.5;
+          this.emitCutin('押し合い敗北', '術式焼き切れ発生（Hキーで治癒可）', '#ef4444');
+        },
+        onPlayerDomainTick: (dom) => {
+          if (dom.id === 'malevolent_shrine') {
+            for (const e of this.enemies.getAllTargets()) {
+              if (e.position.distanceTo(dom.center) < 62) {
+                const res = this.enemies.applyDamage(
+                  e,
+                  dom.tickDamage * (1 + (this.saveManager.getRefinementLv('sukuna') - 1) * 0.12),
+                  { ignoreDefense: true, breaksShell: true },
+                  this.audio,
+                  this.vfx,
+                  combatCbs.onCutin,
+                );
+                this.vfx.spawnSlashArc(e.position, Math.random() * Math.PI * 2, '#dc2626', 2.4);
+                this.emitFloatingDamage(
+                  e.position.clone().add(new THREE.Vector3(0, 2.1, 0)),
+                  res.dealt,
+                  '#ef4444',
+                  '伏魔御廚子',
+                );
+              }
+            }
+          } else if (dom.id === 'chimera_shadow_garden') {
+            const target = this.enemies.getAllTargets()[0];
+            if (target) {
+              const offset = new THREE.Vector3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6);
+              this.shikigami.spawnShadowClone(target.position.clone().add(offset), 135);
+            }
+          } else if (dom.id === 'unlimited_void') {
+            for (const e of this.enemies.getAllTargets()) {
+              e.stunTimer = Math.max(e.stunTimer, 1.5);
+            }
+          }
+        },
+        onEnemyDomainTick: (dom) => {
+          let tickDmg = dom.tickDamage;
+          // Mahito's Self-Embodiment of Perfection inflicts massive Idle Transfiguration if player stays close!
+          if (dom.id === 'self_embodiment_perfection') {
+            const boss = this.enemies.getBoss();
+            if (boss && boss.position.distanceTo(this.player.position) < 12) {
+              tickDmg *= 1.85;
+            }
+          }
+          // Visual sure-hit cue per boss domain
+          if (dom.theme === 'volcano') {
+            this.vfx.spawnExplosion(this.player.position.clone(), '#ff5500', 2.6, 0.35);
+          } else if (dom.theme === 'shrine') {
+            this.vfx.spawnSlashArc(this.player.position, Math.random() * 6, '#dc2626', 2.4);
+          } else if (dom.theme === 'flowers') {
+            this.combat.flowerDebuffTimer = 1.2;
+            this.vfx.spawnBeam(
+              dom.center.clone().add(new THREE.Vector3(0, 8, 0)),
+              this.player.position.clone().sub(dom.center.clone().add(new THREE.Vector3(0, 8, 0))).normalize(),
+              32,
+              0.7,
+              '#ffffff',
+              '#22c55e',
+              0.3,
+            );
+          }
+          this.combat.receivePlayerDamage(
+            tickDmg,
+            dom.name,
+            { isDomain: true },
+            this.player,
+            this.enemies,
+            this.vfx,
+            this.domain,
+            this.audio,
+            combatCbs,
+          );
+        },
+        onDomainEnded: (wasPlayer) => {
+          if (wasPlayer) {
+            this.combat.burnoutTimer = 5.5;
+          }
+        },
+      });
+
+      // Update VFX
+      this.vfx.update(dt);
+
+      // Check Mission Victory (all combat enemies including boss defeated)
+      if (this.mode === 'mission' && this.enemies.getAliveCombatEnemies().length === 0) {
+        this.completeMission(true);
+      }
+    }
+
+    this.input.endFrame();
+
+    // Throttled HUD snapshot push (~15fps to keep React lightweight)
+    this.hudThrottle += dt;
+    if (this.hudThrottle >= 0.065) {
+      this.hudThrottle = 0;
+      this.emitHudSnapshot();
+    }
+  }
+
+  private emitHudSnapshot(): void {
+    const save = this.saveManager.getData();
+    const charSpec: CharacterSpec = getCharacterById(save.selectedCharId);
+    const activeSkills = this.combat.getActiveSkills();
+    const cds = this.combat.getSkillCooldowns();
+    const keys = ['Q', 'E', 'R'];
+
+    const boss = this.enemies.getBoss();
+    const locked = this.getLockedEnemy();
+    let lockedScreen = { x: 50, y: 50, visible: false };
+    if (locked) {
+      _projVec.copy(locked.position).add(new THREE.Vector3(0, 1.5 * locked.spec.scale, 0)).project(this.camera);
+      if (_projVec.z < 1) {
+        lockedScreen = {
+          x: (_projVec.x * 0.5 + 0.5) * 100,
+          y: (-_projVec.y * 0.5 + 0.5) * 100,
+          visible: true,
+        };
+      }
+    }
+
+    let hubInteractHint: string | null = null;
+    if (this.mode === 'hub') {
+      for (const st of this.hubStations) {
+        if (this.player.position.distanceTo(st.position) <= st.radius) {
+          hubInteractHint = st.label;
+          break;
+        }
+      }
+    }
+
+    const ultimateName = charSpec.domain
+      ? charSpec.domain.name
+      : charSpec.chaosMode
+        ? charSpec.chaosMode.name
+        : charSpec.awakening
+          ? charSpec.awakening.name
+          : '切り札';
+
+    const snapshot: HudSnapshot = {
+      mode: this.mode,
+      areaId: this.currentArea.id,
+      areaName: this.currentArea.name,
+      areaSubtitle: this.currentArea.subtitle,
+      charId: charSpec.id,
+      charName: charSpec.name,
+      charTitle: charSpec.title,
+      charAccent: charSpec.accentColor,
+      gradeName: this.saveManager.getGradeName(),
+      crystals: save.crystals,
+      refinementLv: this.saveManager.getRefinementLv(charSpec.id),
+      hp: Math.round(this.combat.hp),
+      maxHp: this.combat.maxHp,
+      ce: Math.round(this.combat.ce),
+      maxCe: this.combat.maxCe,
+      domainGauge: Math.round(this.combat.domainGauge),
+      zoneTimer: Number(this.combat.zoneTimer.toFixed(1)),
+      burnoutTimer: Number(this.combat.burnoutTimer.toFixed(1)),
+      awakeningTimer: Number(this.combat.awakeningTimer.toFixed(1)),
+      awakeningName: charSpec.awakening?.name ?? '',
+      chaosActive: this.combat.chaosTimer > 0,
+      chaosTimer: Number(this.combat.chaosTimer.toFixed(1)),
+      chaosMaxDuration: charSpec.chaosMode?.duration ?? 45,
+      chaosTransforming: this.combat.chaosTransformTimer > 0,
+      chaosTransformProgress:
+        this.combat.chaosTransformTimer > 0
+          ? Number(
+              Math.min(
+                1,
+                Math.max(0, 1 - this.combat.chaosTransformTimer / this.combat.chaosTransformDuration),
+              ).toFixed(2),
+            )
+          : 0,
+      createdObjectsCount: this.vfx.createdObjects.length,
+      orbitObjectsCount: this.vfx.getOrbitObjects().length,
+      plantedObjectsCount: this.vfx.getPlantedObjects().length,
+      irenaWeaponForm: this.player.irenaWeaponForm,
+      chainCount: this.combat.chainCount,
+      flightActive: this.player.flightActive,
+      simpleDomainActive: this.domain.simpleDomainActive,
+      destroyParryActive: this.combat.destroyParryActiveTimer > 0,
+      destroyParryCooldown: Number(this.combat.destroyParryCooldown.toFixed(1)),
+      rctAvailable: this.combat.isRctUnlocked(),
+      rctActive: this.combat.rctActive,
+      rctDisabledByVow: this.combat.isRctDisabledByVow(),
+      blackFlashReady: this.combat.getBlackFlashReady(),
+      vowRevealAvailable: save.equippedVowIds.includes('reveal_hand') && !this.combat.vowRevealActive,
+      vowRevealActive: this.combat.vowRevealActive,
+      overtimeState: this.combat.getOvertimeState(this.missionTimer),
+      skills: activeSkills.map((sk, idx) => ({
+        slot: sk.slot,
+        key: keys[idx],
+        name: sk.name,
+        ceCost: this.combat.sandbox.infiniteCe || this.combat.isLastStandActive() ? 0 : sk.ceCost,
+        cooldown: Number(cds[idx].toFixed(1)),
+        maxCooldown: sk.cooldown,
+        canCast:
+          this.combat.chaosTransformTimer <= 0 &&
+          this.combat.burnoutTimer <= 0 &&
+          cds[idx] <= 0 &&
+          this.combat.canSpendCe(sk.ceCost),
+      })),
+      ultimateName,
+      ultimateReady:
+        this.combat.chaosTransformTimer <= 0 &&
+        this.combat.domainGauge >= 100 &&
+        this.combat.burnoutTimer <= 0,
+      boss: boss
+        ? {
+            name: boss.displayName,
+            grade: boss.spec.grade,
+            hp: Math.round(boss.hp),
+            maxHp: boss.maxHp,
+            shellIntact: boss.shellIntact,
+            phase2: boss.phase2,
+            domainActiveName:
+              this.domain.activeDomain?.owner === 'enemy' ? this.domain.activeDomain.name : null,
+            telegraphWarning: boss.telegraphWarning,
+          }
+        : null,
+      activeDomainBanner: this.domain.activeDomain
+        ? {
+            owner: this.domain.activeDomain.owner,
+            name: this.domain.activeDomain.name,
+            remaining: Number(this.domain.activeDomain.remaining.toFixed(1)),
+          }
+        : null,
+      clash: this.domain.clash ? { ...this.domain.clash } : null,
+      missionTimer: Math.floor(this.missionTimer),
+      missionTimeLimit: this.combat.getMissionTimeLimit(),
+      remainingEnemies: this.enemies.getAliveCombatEnemies().length,
+      lockedTargetName: locked ? locked.displayName : null,
+      lockedTargetScreen: lockedScreen,
+      pointerLocked: this.input.pointerLocked,
+      zaneiActive: this.input.isDown('KeyV'),
+      tobariProgress: this.tobariProgress,
+      hubInteractHint,
+      missionResult: this.missionResult,
+      sandbox: { ...this.combat.sandbox },
+    };
+
+    this.listeners.onHudUpdate(snapshot);
+  }
+
+  public dispose(): void {
+    this.destroyed = true;
+    cancelAnimationFrame(this.frameId);
+    clearTimeout(this.frameId);
+    this.input.unbind();
+    window.removeEventListener('resize', this.handleResize);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.clearCurrentArea();
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}

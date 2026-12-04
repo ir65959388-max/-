@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #07080c;
+    color: #eef1f6;
+    font-family: "Noto Sans JP", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-serif-jp {
+  font-family: "Shippori Mincho", "Noto Serif JP", serif;
+}
+
+.font-mono-num {
+  font-family: "Oxanium", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature Jujutsu / Kintsugi angled silhouettes */
+.clip-blade-r {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+
+.clip-blade-both {
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.clip-chamfer {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+.clip-chamfer-sm {
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+
+/* Custom slim obsidian scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(8, 9, 14, 0.7);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.28);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 208, 97, 0.55);
+}
+
+/* Full-width anime slash cut-in animation */
+@keyframes cutinSlash {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scaleX(1.12);
+    letter-spacing: 0.38em;
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(-50%) scaleX(1);
+    letter-spacing: 0.16em;
+  }
+  84% {
+    opacity: 1;
+    transform: translateY(-50%) scaleX(1);
+    letter-spacing: 0.14em;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-50%) scaleX(0.96);
+    letter-spacing: 0.24em;
+  }
+}
+
+.animate-cutin {
+  animation: cutinSlash 1.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Floating 3D damage pop */
+@keyframes dmgFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.75);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -12px) scale(1.12);
+  }
+  32% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -48px) scale(0.92);
+  }
+}
+
+.animate-dmg-float {
+  animation: dmgFloat 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Subtle energy bar shimmer */
+@keyframes energySheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-energy-sheen {
+  animation: energySheen 2.4s linear infinite;
+}
+
+/* Rotating tactical cursed-seal reticle */
+@keyframes reticleSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-reticle-spin {
+  animation: reticleSpin 7s linear infinite;
+}
+
+/* Stylish chain pop */
+@keyframes chainPop {
+  0% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-chain-pop {
+  animation: chainPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}

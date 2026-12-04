@@ -1,0 +1,64 @@
+[
+  {
+    "id": "reveal_hand",
+    "name": "術式の開示",
+    "type": "active_f",
+    "summary": "戦闘中 F キーで発動：敵の攻撃頻度UPの代わりに出力＋35%",
+    "description": "自身の術式構造を敵に開示する王道の縛り。戦闘中に F キーでカットイン発動し、以後その任務中の全ダメージが＋35%上昇する代わりに敵の行動速度が＋22%上昇する。",
+    "effects": {
+      "damageMult": 1.35,
+      "enemyAggroMult": 1.22
+    }
+  },
+  {
+    "id": "overtime",
+    "name": "時間外労働",
+    "type": "passive",
+    "summary": "開始30秒は火力-10%、30秒以降から全ステ＋30%＆CE回復UP",
+    "description": "勤務時間内の呪力を制限する代わりに、任務開始から30秒経過後は全攻撃力＋30%・移動速度＋15%・呪力自然回復＋55%の爆発的上昇を得る。",
+    "effects": {
+      "earlyPenaltyMult": 0.9,
+      "lateDamageMult": 1.3,
+      "lateSpeedMult": 1.15,
+      "lateCeRegenMult": 1.55,
+      "thresholdSec": 30
+    }
+  },
+  {
+    "id": "short_battle",
+    "name": "短期決戦",
+    "type": "passive",
+    "summary": "制限時間2分30秒の代わりに火力＋40%・報酬結晶2倍",
+    "description": "任務の制限時間を150秒に縛る代わりに、最初から全ダメージ＋40%、任務クリア時の獲得呪力結晶が2倍になる。",
+    "effects": {
+      "timeLimitSec": 150,
+      "damageMult": 1.4,
+      "crystalMult": 2.0
+    }
+  },
+  {
+    "id": "balance_of_life",
+    "name": "命の天秤",
+    "type": "passive",
+    "summary": "反転術式不可の代わりにHP＆通常・領域火力＋45%",
+    "description": "反転術式による治癒を自ら封じる代わりに、最大HP・通常攻撃・術式・領域火力が＋45%上昇する。（伏黒 甚爾ならデメリットを事実上踏み倒せる）",
+    "effects": {
+      "disableRct": true,
+      "maxHpMult": 1.45,
+      "damageMult": 1.45
+    }
+  },
+  {
+    "id": "last_stand",
+    "name": "背水の陣",
+    "type": "passive",
+    "summary": "HP30%以下で呪力消費ゼロ＆黒閃判定＋100%",
+    "description": "瀕死の極限状態で覚醒する縛り。自身のHPが30%以下の間、全術式の呪力消費が0になり、黒閃の受付時間と発生倍率が大幅に上昇する。",
+    "effects": {
+      "hpThreshold": 0.3,
+      "zeroCeCost": true,
+      "blackFlashWindowMult": 2.0,
+      "damageMult": 1.25
+    }
+  }
+]

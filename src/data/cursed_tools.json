@@ -1,0 +1,86 @@
+[
+  {
+    "id": "slaughter_demon",
+    "name": "屠坐魔",
+    "grade": "3級呪具",
+    "price": 0,
+    "ownedByDefault": true,
+    "dropBossId": null,
+    "summary": "通常斬撃の攻撃範囲＋25%",
+    "description": "取り回しに優れた短刀型の呪具。通常攻撃のリーチと範囲を拡張する。",
+    "effects": {
+      "meleeRangeMult": 1.25
+    }
+  },
+  {
+    "id": "playful_cloud",
+    "name": "游雲",
+    "grade": "特級呪具",
+    "price": 650,
+    "ownedByDefault": false,
+    "dropBossId": "hanami",
+    "summary": "物理攻撃＆黒閃火力 1.5倍",
+    "description": "術式を付与されていない純粋な暴力の塊。体術コンボと黒閃の威力を1.5倍に引き上げる。",
+    "effects": {
+      "physicalDamageMult": 1.5,
+      "blackFlashMult": 1.5
+    }
+  },
+  {
+    "id": "inverted_spear",
+    "name": "天逆鉾",
+    "grade": "特級呪具",
+    "price": 900,
+    "ownedByDefault": false,
+    "dropBossId": "jogo",
+    "summary": "敵バリア・外殻解除＆敵領域蓄積阻害",
+    "description": "発動中の術式を強制解除する特級呪具。敵の外殻やバフを剥がし、領域展開までの蓄積を遅延させる。",
+    "effects": {
+      "stripBarrier": true,
+      "delayEnemyDomain": 0.45,
+      "skillDamageMult": 1.15
+    }
+  },
+  {
+    "id": "black_rope",
+    "name": "黒縄",
+    "grade": "特級呪具",
+    "price": 750,
+    "ownedByDefault": false,
+    "dropBossId": "finger_bearer",
+    "summary": "敵の術式・領域ダメージ 50%カット",
+    "description": "あらゆる術式効果を乱し相殺する呪縄。ボスの術式攻撃および領域必中ダメージを半減する。",
+    "effects": {
+      "domainDamageTakenMult": 0.5,
+      "enemySkillDamageTakenMult": 0.5
+    }
+  },
+  {
+    "id": "split_soul_katana",
+    "name": "釈魂刀",
+    "grade": "特級呪具",
+    "price": 1100,
+    "ownedByDefault": false,
+    "dropBossId": "mahito",
+    "summary": "防御無視ダメージ（花御の外殻貫通）",
+    "description": "あらゆる物の硬度を無視し魂を直接斬り裂く刀。敵の防御減衰と花御の硬質外殻を完全に貫通する。",
+    "effects": {
+      "ignoreDefense": true,
+      "allDamageMult": 1.22
+    }
+  },
+  {
+    "id": "chain_thousand_miles",
+    "name": "万里ノ鎖",
+    "grade": "特級呪具",
+    "price": 800,
+    "ownedByDefault": false,
+    "dropBossId": "sukuna_15f",
+    "summary": "ステップ距離1.5倍＆ロックオン急接近",
+    "description": "端が見えぬ限り無限に伸びる呪具の鎖。回避ステップの距離を1.5倍にし、攻撃時の踏み込みを大幅に強化する。",
+    "effects": {
+      "dashDistanceMult": 1.5,
+      "lungeBonus": 4.5
+    }
+  }
+]

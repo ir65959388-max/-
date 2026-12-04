@@ -1,0 +1,364 @@
+export type FlightType = 'standard' | 'nue_glide' | 'levitate' | 'parkour_master' | 'creation_wings';
+
+export type DomainTheme = 'shadow' | 'void' | 'shrine' | 'innate_dark' | 'volcano' | 'flowers' | 'hands';
+
+export interface SkillSpec {
+  slot: 1 | 2 | 3;
+  id: string;
+  name: string;
+  description: string;
+  ceCost: number;
+  cooldown: number;
+  power: number;
+  range: number;
+  absorbsCreatedObjects?: boolean;
+  liftsPlayerSkyward?: boolean;
+}
+
+export interface RctSpec {
+  enabled: boolean;
+  unlockGradeIndex: number;
+  healRate: number;
+  cePerSec: number;
+  healBurnout: boolean;
+  positiveEnergyBurst: boolean;
+  positiveBurstDmg: number;
+}
+
+export interface PlayerDomainSpec {
+  id: string;
+  name: string;
+  subtitle: string;
+  description: string;
+  duration: number;
+  clashPower: number;
+  openBarrier: boolean;
+  theme: DomainTheme;
+}
+
+export interface AwakeningSpec {
+  id: string;
+  name: string;
+  description: string;
+  duration: number;
+  allBlackFlash: boolean;
+  speedMult: number;
+}
+
+export interface ChaosModeSpec {
+  id: string;
+  name: string;
+  description: string;
+  duration: number;
+  shattersEnemyDomainOnStart: boolean;
+  asymmetryWings: boolean;
+  skills: SkillSpec[];
+}
+
+export interface CharacterSpec {
+  id: string;
+  name: string;
+  englishName: string;
+  title: string;
+  grade: string;
+  concept: string;
+  maxHp: number;
+  maxCe: number;
+  ceRegen: number;
+  baseAtk: number;
+  moveSpeed: number;
+  jumpPower: number;
+  maxAirJumps: number;
+  flightType: FlightType;
+  blackFlashWindow: number;
+  zoneDuration: number;
+  manualDestroyParry: boolean;
+  domainImmune: boolean;
+  infinityBarrier: boolean;
+  naturalRegenPerSec: number;
+  accentColor: string;
+  auraColor: string;
+  rct: RctSpec;
+  skills: SkillSpec[];
+  domain: PlayerDomainSpec | null;
+  awakening: AwakeningSpec | null;
+  chaosMode: ChaosModeSpec | null;
+}
+
+export interface CursedToolSpec {
+  id: string;
+  name: string;
+  grade: string;
+  price: number;
+  ownedByDefault: boolean;
+  dropBossId: string | null;
+  summary: string;
+  description: string;
+  effects: {
+    meleeRangeMult?: number;
+    physicalDamageMult?: number;
+    blackFlashMult?: number;
+    stripBarrier?: boolean;
+    delayEnemyDomain?: number;
+    skillDamageMult?: number;
+    domainDamageTakenMult?: number;
+    enemySkillDamageTakenMult?: number;
+    ignoreDefense?: boolean;
+    allDamageMult?: number;
+    dashDistanceMult?: number;
+    lungeBonus?: number;
+  };
+}
+
+export interface BindingVowSpec {
+  id: string;
+  name: string;
+  type: 'active_f' | 'passive';
+  summary: string;
+  description: string;
+  effects: {
+    damageMult?: number;
+    enemyAggroMult?: number;
+    earlyPenaltyMult?: number;
+    lateDamageMult?: number;
+    lateSpeedMult?: number;
+    lateCeRegenMult?: number;
+    thresholdSec?: number;
+    timeLimitSec?: number;
+    crystalMult?: number;
+    disableRct?: boolean;
+    maxHpMult?: number;
+    hpThreshold?: number;
+    zeroCeCost?: boolean;
+    blackFlashWindowMult?: number;
+  };
+}
+
+export interface AreaLandmarkSpec {
+  type: string;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number;
+  label: string;
+}
+
+export interface AreaSpec {
+  id: string;
+  name: string;
+  subtitle: string;
+  size: number;
+  isHub: boolean;
+  timeOfDay: string;
+  skyColor: string;
+  horizonColor: string;
+  fogColor: string;
+  fogDensity: number;
+  tobariFogDensity: number;
+  groundColor: string;
+  keyLightColor: string;
+  keyLightIntensity: number;
+  hemiSkyColor: string;
+  hemiGroundColor: string;
+  spawnPoint: [number, number, number];
+  seed: number;
+  landmarks: AreaLandmarkSpec[];
+  zaneiWaypoints: [number, number, number][];
+}
+
+export interface EnemyDomainSpec {
+  id: string;
+  name: string;
+  theme: DomainTheme;
+  duration: number;
+  cooldown: number;
+  clashPower: number;
+  openBarrier: boolean;
+  tickDamage: number;
+}
+
+export interface EnemySpec {
+  id: string;
+  name: string;
+  grade: string;
+  isBoss: boolean;
+  isDummy: boolean;
+  isCurse: boolean;
+  maxHp: number;
+  atk: number;
+  speed: number;
+  scale: number;
+  color: string;
+  accentColor: string;
+  hasHardShell?: boolean;
+  transformsAtHalfHp?: boolean;
+  phase2Name?: string;
+  fourArms?: boolean;
+  attacks: string[];
+  domain: EnemyDomainSpec | null;
+}
+
+export interface MissionSpawnSpec {
+  enemyId: string;
+  pos: [number, number, number];
+}
+
+export interface MissionSpec {
+  id: string;
+  title: string;
+  gradeLabel: string;
+  requiredGradeIndex: number;
+  areaId: string;
+  summary: string;
+  enemies: MissionSpawnSpec[];
+  boss: MissionSpawnSpec;
+  rewardCrystals: number;
+  rewardXp: number;
+  dropToolId?: string;
+  unlocksGradeIndex: number;
+}
+
+export const GRADE_NAMES = ['4級', '3級', '2級', '準1級', '1級', '特級'] as const;
+
+export interface SaveData {
+  crystals: number;
+  xp: number;
+  gradeIndex: number;
+  selectedCharId: string;
+  equippedToolId: string;
+  equippedVowIds: string[];
+  ownedToolIds: string[];
+  charRefinement: Record<string, number>;
+  clearedMissionIds: string[];
+  sfxVolume: number;
+  unlockAllMissionsDebug: boolean;
+}
+
+export interface FloatingDamageEvent {
+  id: number;
+  value: number;
+  label?: string;
+  color: string;
+  x: number;
+  y: number;
+  isCritical?: boolean;
+}
+
+export interface CutinEvent {
+  id: number;
+  subtitle: string;
+  title: string;
+  accent: string;
+}
+
+export interface DomainClashState {
+  active: boolean;
+  playerDomainName: string;
+  enemyDomainName: string;
+  progress: number; // 0 to 100, >= 50 wins
+  timeRemaining: number;
+  maxTime: number;
+}
+
+export interface MissionResultState {
+  victory: boolean;
+  missionTitle: string;
+  rewardCrystals: number;
+  rewardXp: number;
+  droppedToolName?: string;
+  promotedGrade?: string;
+  elapsedSec: number;
+}
+
+export type IrenaWeaponForm = 'sword' | 'hammer' | 'spear';
+
+export interface SandboxState {
+  enabled: boolean;
+  infiniteCe: boolean;
+  godMode: boolean;
+  infiniteChaos: boolean;
+  freezeAi: boolean;
+}
+
+export interface HudSnapshot {
+  mode: 'hub' | 'mission';
+  areaId: string;
+  areaName: string;
+  areaSubtitle: string;
+  charId: string;
+  charName: string;
+  charTitle: string;
+  charAccent: string;
+  gradeName: string;
+  crystals: number;
+  refinementLv: number;
+  hp: number;
+  maxHp: number;
+  ce: number;
+  maxCe: number;
+  domainGauge: number;
+  zoneTimer: number;
+  burnoutTimer: number;
+  awakeningTimer: number;
+  awakeningName: string;
+  chaosActive: boolean;
+  chaosTimer: number;
+  chaosMaxDuration: number;
+  chaosTransforming: boolean;
+  chaosTransformProgress: number;
+  createdObjectsCount: number;
+  orbitObjectsCount: number;
+  plantedObjectsCount: number;
+  irenaWeaponForm: IrenaWeaponForm;
+  chainCount: number;
+  flightActive: boolean;
+  simpleDomainActive: boolean;
+  destroyParryActive: boolean;
+  destroyParryCooldown: number;
+  rctAvailable: boolean;
+  rctActive: boolean;
+  rctDisabledByVow: boolean;
+  blackFlashReady: boolean;
+  vowRevealAvailable: boolean;
+  vowRevealActive: boolean;
+  overtimeState: 'none' | 'early' | 'overtime';
+  skills: {
+    slot: 1 | 2 | 3;
+    key: string;
+    name: string;
+    ceCost: number;
+    cooldown: number;
+    maxCooldown: number;
+    canCast: boolean;
+  }[];
+  ultimateName: string;
+  ultimateReady: boolean;
+  boss: {
+    name: string;
+    grade: string;
+    hp: number;
+    maxHp: number;
+    shellIntact: boolean;
+    phase2: boolean;
+    domainActiveName: string | null;
+    telegraphWarning: string | null;
+  } | null;
+  activeDomainBanner: {
+    owner: 'player' | 'enemy';
+    name: string;
+    remaining: number;
+  } | null;
+  clash: DomainClashState | null;
+  missionTimer: number;
+  missionTimeLimit: number | null;
+  remainingEnemies: number;
+  lockedTargetName: string | null;
+  lockedTargetScreen: { x: number; y: number; visible: boolean };
+  pointerLocked: boolean;
+  zaneiActive: boolean;
+  tobariProgress: number;
+  hubInteractHint: string | null;
+  missionResult: MissionResultState | null;
+  sandbox: SandboxState;
+}

@@ -6,6 +6,7 @@ import {
   buildDetentionBlock,
   buildElevatedSkybridge,
   buildJapaneseSchool3F,
+  buildJapaneseStreetDetails,
   buildRubblePlatform,
   buildSchoolGym,
   buildShibuyaOverpass,
@@ -16,6 +17,7 @@ import {
   buildWatchtower,
   createStageMaterials,
   type StageMaterialPalette,
+  type StreetDetailsConfig,
 } from './StageArchitecture';
 
 export interface HubStation {
@@ -69,12 +71,13 @@ export class AreaBuilder {
     scene.background = new THREE.Color(area.skyColor);
     scene.fog = new THREE.FogExp2(area.fogColor, area.fogDensity);
 
-    // Rich Procedural Sky Dome (twilight sunset + clouds / night moon + starfield + crimson battle haze)
-    const skyGeo = new THREE.SphereGeometry(Math.max(280, area.size * 1.45), 32, 20);
+    // Rich Procedural Sky Dome (layered twilight sunset + mountain haze / crisp night moon + deep urban horizon glow)
+    const skyGeo = new THREE.SphereGeometry(Math.max(300, area.size * 1.55), 36, 24);
     const skyMat = new THREE.ShaderMaterial({
       uniforms: {
         uTop: { value: new THREE.Color(area.skyColor) },
         uHorizon: { value: new THREE.Color(area.horizonColor) },
+        uFog: { value: new THREE.Color(area.fogColor) },
         uIsTwilight: { value: area.isHub ? 1.0 : 0.0 },
         uIsShinjuku: { value: isShinjuku ? 1.0 : 0.0 },
       },
@@ -89,6 +92,7 @@ export class AreaBuilder {
       fragmentShader: `
         uniform vec3 uTop;
         uniform vec3 uHorizon;
+        uniform vec3 uFog;
         uniform float uIsTwilight;
         uniform float uIsShinjuku;
         varying vec3 vWorld;
@@ -102,38 +106,67 @@ export class AreaBuilder {
         void main() {
           vec3 dir = normalize(vWorld);
           float h = clamp(dir.y, 0.0, 1.0);
-          vec3 col = mix(uHorizon, uTop, pow(h, 0.52));
 
-          // Soft procedural horizon cloud bands
-          float cloudWave = sin(dir.x * 7.0 + dir.z * 5.0) * cos(dir.z * 8.0 - dir.x * 4.0);
-          float cloudMask = smoothstep(0.03, 0.28, h) * (1.0 - smoothstep(0.28, 0.62, h));
-          col += (uIsTwilight > 0.5 ? vec3(0.42, 0.2, 0.22) : vec3(0.08, 0.11, 0.18)) * (cloudWave * 0.5 + 0.5) * cloudMask * 0.28;
-
+          vec3 col;
           if (uIsTwilight > 0.5) {
-            vec3 sunDir = normalize(vec3(-0.45, 0.14, -0.85));
-            float sunDot = max(dot(dir, sunDir), 0.0);
-            col += vec3(0.95, 0.42, 0.22) * pow(sunDot, 7.0) * 0.62;
-            col += vec3(1.0, 0.85, 0.65) * smoothstep(0.996, 0.9992, sunDot) * 0.9;
-          } else {
-            // Crisp moonlight disc & halo
-            vec3 moonDir = normalize(vec3(0.36, 0.44, -0.78));
-            float moonDot = max(dot(dir, moonDir), 0.0);
-            vec3 moonTint = uIsShinjuku > 0.5 ? vec3(0.92, 0.48, 0.42) : vec3(0.45, 0.62, 0.88);
-            col += moonTint * pow(moonDot, 12.0) * 0.34;
-            col += mix(vec3(0.92, 0.96, 1.0), vec3(1.0, 0.72, 0.65), uIsShinjuku) * smoothstep(0.9975, 0.9993, moonDot) * 0.95;
+            // 3-stop dusk gradient: warm amber-crimson horizon -> violet mid-sky -> deep twilight indigo zenith
+            vec3 sunsetBand = vec3(0.76, 0.34, 0.24);
+            vec3 midViolet = mix(uHorizon, vec3(0.24, 0.16, 0.30), 0.45);
+            vec3 lowGrad = mix(sunsetBand, midViolet, smoothstep(0.0, 0.22, h));
+            col = mix(lowGrad, uTop, smoothstep(0.18, 0.78, h));
 
-            // Subtle high-altitude stars
+            vec3 sunDir = normalize(vec3(-0.56, 0.14, -0.81));
+            float sunDot = max(dot(dir, sunDir), 0.0);
+
+            // Warm directional sunset spread across western horizon
+            col += vec3(0.88, 0.36, 0.18) * pow(sunDot, 4.5) * exp(-h * 3.8) * 0.58;
+            col += vec3(1.0, 0.62, 0.34) * pow(sunDot, 16.0) * 0.48;
+            col += vec3(1.0, 0.88, 0.70) * smoothstep(0.9965, 0.9993, sunDot) * 0.95;
+
+            // Layered dusk clouds lit from below along the sun azimuth
+            float cloudA = sin(dir.x * 6.5 + dir.z * 4.2) * cos(dir.z * 7.5 - dir.x * 3.8);
+            float cloudB = sin(dir.x * 13.0 - dir.z * 9.0) * 0.5;
+            float cloudShape = clamp((cloudA * 0.65 + cloudB * 0.35) * 0.5 + 0.5, 0.0, 1.0);
+            float cloudBand = smoothstep(0.04, 0.24, h) * (1.0 - smoothstep(0.26, 0.58, h));
+            vec3 cloudLit = mix(vec3(0.28, 0.16, 0.26), vec3(0.92, 0.46, 0.26), pow(sunDot, 2.2));
+            col = mix(col, cloudLit, cloudShape * cloudBand * 0.36);
+
+            // Soft horizon valley mist blending smoothly into FogExp2
+            float haze = exp(-h * 9.5);
+            col = mix(col, mix(uFog, vec3(0.56, 0.30, 0.28), 0.38), haze * 0.68);
+          } else {
+            // Deep cold night sky with low fog veil
+            col = mix(uHorizon, uTop, pow(h, 0.48));
+
+            // Subtle dark night cloud wisps
+            float cloudWave = sin(dir.x * 7.0 + dir.z * 5.0) * cos(dir.z * 8.0 - dir.x * 4.0);
+            float cloudMask = smoothstep(0.05, 0.3, h) * (1.0 - smoothstep(0.32, 0.68, h));
+            vec3 nightCloudTint = uIsShinjuku > 0.5 ? vec3(0.14, 0.07, 0.11) : vec3(0.07, 0.11, 0.20);
+            col += nightCloudTint * (cloudWave * 0.5 + 0.5) * cloudMask * 0.26;
+
+            // Crisp cold moon disc & atmospheric halo aligned with directional moonlight
+            vec3 moonDir = normalize(vec3(0.42, 0.42, -0.80));
+            float moonDot = max(dot(dir, moonDir), 0.0);
+            vec3 moonTint = uIsShinjuku > 0.5 ? vec3(0.88, 0.46, 0.44) : vec3(0.42, 0.64, 0.94);
+            col += moonTint * pow(moonDot, 10.0) * 0.36;
+            col += mix(vec3(0.92, 0.96, 1.0), vec3(1.0, 0.74, 0.68), uIsShinjuku) * smoothstep(0.9975, 0.9993, moonDot) * 1.05;
+
+            // High-altitude crisp starfield
             if (h > 0.18) {
               vec2 starUv = floor(dir.xz / (dir.y + 0.35) * 95.0);
               float s = hash21(starUv);
               if (s > 0.992) {
-                col += vec3(0.75, 0.85, 1.0) * smoothstep(0.18, 0.55, h) * 0.65;
+                col += vec3(0.75, 0.86, 1.0) * smoothstep(0.18, 0.55, h) * 0.62;
               }
             }
+
+            // Distant urban night horizon haze & Shinjuku ember reflection
+            float horizonMist = exp(-h * 7.5);
+            vec3 cityGlow = uIsShinjuku > 0.5 ? vec3(0.32, 0.09, 0.09) : vec3(0.06, 0.10, 0.19);
+            col = mix(col, mix(uFog, cityGlow, 0.5), horizonMist * 0.72);
             if (uIsShinjuku > 0.5) {
-              // Distant burning city horizon glow
-              float fireGlow = exp(-h * 6.5) * (0.45 + 0.35 * sin(dir.x * 5.0 + 1.2));
-              col += vec3(0.55, 0.12, 0.08) * fireGlow * 0.48;
+              float fireGlow = exp(-h * 6.0) * (0.45 + 0.35 * sin(dir.x * 5.0 + 1.2));
+              col += vec3(0.48, 0.11, 0.07) * fireGlow * 0.45;
             }
           }
           gl_FragColor = vec4(col, 1.0);
@@ -145,39 +178,50 @@ export class AreaBuilder {
     const skyMesh = new THREE.Mesh(skyGeo, skyMat);
     root.add(skyMesh);
 
-    // Balanced 3-point outdoor lighting (warm/cool contrast)
+    // High-contrast outdoor lighting: low warm twilight sun (Hub) vs crisp cold moonlight + cool rim (Night)
     const hemiLight = new THREE.HemisphereLight(
-      area.hemiSkyColor,
-      area.hemiGroundColor,
-      area.isHub ? 0.92 : 0.72,
+      area.isHub ? '#6c5887' : area.hemiSkyColor,
+      area.isHub ? '#241818' : area.hemiGroundColor,
+      area.isHub ? 0.66 : isShinjuku ? 0.46 : 0.5,
     );
     hemiLight.position.set(0, 60, 0);
     root.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(area.keyLightColor, area.keyLightIntensity);
-    keyLight.position.set(area.isHub ? -40 : 38, area.isHub ? 28 : 58, area.isHub ? -52 : 28);
+    const keyLight = new THREE.DirectionalLight(
+      area.isHub ? '#ff9d62' : area.keyLightColor,
+      area.isHub ? 1.88 : area.keyLightIntensity * 1.18,
+    );
+    // Hub uses low-angle sunset light aligned with sky sunDir to cast long dramatic courtyard shadows
+    keyLight.position.set(area.isHub ? -56 : 44, area.isHub ? 17 : 48, area.isHub ? -76 : -74);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.width = 2048;
       keyLight.shadow.mapSize.height = 2048;
-      const d = area.isHub ? 58 : 90;
+      const d = area.isHub ? 62 : 92;
       keyLight.shadow.camera.left = -d;
       keyLight.shadow.camera.right = d;
       keyLight.shadow.camera.top = d;
       keyLight.shadow.camera.bottom = -d;
       keyLight.shadow.camera.near = 2;
-      keyLight.shadow.camera.far = 210;
+      keyLight.shadow.camera.far = 250;
       keyLight.shadow.bias = -0.0005;
       keyLight.shadow.normalBias = 0.025;
     }
     root.add(keyLight);
 
     const rimLight = new THREE.DirectionalLight(
-      area.isHub ? '#8a72b5' : isShinjuku ? '#f87171' : '#3b82f6',
-      area.isHub ? 0.42 : 0.46,
+      area.isHub ? '#6d63a8' : isShinjuku ? '#93c5fd' : '#60a5fa',
+      area.isHub ? 0.48 : isShinjuku ? 0.56 : 0.68,
     );
-    rimLight.position.set(-34, 26, 48);
+    rimLight.position.set(area.isHub ? 42 : -44, area.isHub ? 24 : 30, area.isHub ? 52 : 56);
     root.add(rimLight);
+
+    // Secondary low crimson horizon bounce light exclusively for Shinjuku's burning ruins
+    if (isShinjuku) {
+      const emberBounce = new THREE.DirectionalLight('#dc2626', 0.34);
+      emberBounce.position.set(28, 12, 62);
+      root.add(emberBounce);
+    }
 
     // Extended Textured + Bump-Mapped Ground Plane
     const groundSize = area.size * 2.5;
@@ -225,9 +269,10 @@ export class AreaBuilder {
     radius: number,
     colorHex: string,
     seed: number,
+    heightScale = 1.0,
+    peakCount = 26,
   ): void {
     const rand = seededRandom(seed + 777);
-    const peakCount = 26;
     const peakGeo = new THREE.ConeGeometry(1, 1, 5);
     const peakMat = new THREE.MeshStandardMaterial({
       color: colorHex,
@@ -240,8 +285,8 @@ export class AreaBuilder {
     for (let i = 0; i < peakCount; i++) {
       const ang = (i / peakCount) * Math.PI * 2 + (rand() - 0.5) * 0.12;
       const dist = radius + rand() * 34;
-      const h = 34 + rand() * 44;
-      const w = 32 + rand() * 36;
+      const h = (34 + rand() * 44) * heightScale;
+      const w = (32 + rand() * 36) * Math.max(0.85, heightScale * 0.95);
       dummy.position.set(Math.cos(ang) * dist, h * 0.44 - 3, Math.sin(ang) * dist);
       dummy.rotation.set(0, rand() * Math.PI, 0);
       dummy.scale.set(w, h, w * (0.7 + rand() * 0.5));
@@ -251,6 +296,47 @@ export class AreaBuilder {
     inst.instanceMatrix.needsUpdate = true;
     inst.computeBoundingSphere();
     root.add(inst);
+  }
+
+  /**
+   * Soft low-altitude atmospheric valley mist cylinder for twilight mountain haze
+   */
+  private addHorizonHazeRing(
+    root: THREE.Group,
+    radius: number,
+    height: number,
+    colorHex: string,
+    opacity: number,
+  ): void {
+    const hazeGeo = new THREE.CylinderGeometry(radius, radius, height, 40, 1, true);
+    const hazeMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(colorHex) },
+        uOpacity: { value: opacity },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          float fade = sin(vUv.y * 3.14159265) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
+          gl_FragColor = vec4(uColor, fade * uOpacity);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.BackSide,
+    });
+    const hazeMesh = new THREE.Mesh(hazeGeo, hazeMat);
+    hazeMesh.position.y = height * 0.45;
+    root.add(hazeMesh);
   }
 
   /**
@@ -517,9 +603,17 @@ export class AreaBuilder {
     const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), mats.amberEmissive);
     orb.position.set(0, 2.2, 1.55);
     shrine.add(orb);
+    const shrineLight = !isSoftwareGl ? new THREE.PointLight('#f59e0b', 2.4, 11, 1.85) : null;
+    if (shrineLight) {
+      shrineLight.position.set(0, 2.35, 1.75);
+      shrine.add(shrineLight);
+    }
     updaters.push((_dt, elapsed) => {
       orb.rotation.y = elapsed * 1.4;
       orb.position.y = 2.2 + Math.sin(elapsed * 2.4) * 0.14;
+      if (shrineLight) {
+        shrineLight.intensity = 2.25 + Math.sin(elapsed * 3.1) * 0.22;
+      }
     });
     root.add(shrine);
     hubStations.push({
@@ -569,7 +663,7 @@ export class AreaBuilder {
       root.add(wGroup);
     }
 
-    // 8. Detailed Stone Lanterns (Tōrō) lining the approach
+    // 8. Detailed Stone Lanterns (Tōrō) with warm flickering point lights & stone ground glow pools
     const lanternPositions: [number, number][] = [
       [-5.6, 18],
       [5.6, 18],
@@ -578,7 +672,25 @@ export class AreaBuilder {
       [-5.6, -1],
       [5.6, -1],
     ];
-    for (const [lx, lz] of lanternPositions) {
+    const lanternLights: THREE.PointLight[] = [];
+    const lanternPoolMat = new THREE.MeshBasicMaterial({
+      map: this.textures.lightPool,
+      color: '#ffab5e',
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const lanternPools = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(6.8, 6.8),
+      lanternPoolMat,
+      lanternPositions.length,
+    );
+    const poolDummy = new THREE.Object3D();
+
+    lanternPositions.forEach(([lx, lz], idx) => {
       const lGroup = new THREE.Group();
       lGroup.position.set(lx, 0, lz);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 0.45, 6), mats.stonePlinth);
@@ -597,7 +709,33 @@ export class AreaBuilder {
       const cap = new THREE.Mesh(new THREE.ConeGeometry(0.76, 0.52, 6), mats.roofTile);
       cap.position.y = 3.22;
       lGroup.add(cap);
+
+      if (!isSoftwareGl) {
+        const pt = new THREE.PointLight('#ff9a44', 3.4, 15, 1.85);
+        pt.position.set(0, 2.75, 0);
+        lGroup.add(pt);
+        lanternLights.push(pt);
+      }
+
+      poolDummy.position.set(lx, 0.05, lz);
+      poolDummy.rotation.set(-Math.PI / 2, 0, 0);
+      poolDummy.scale.set(1, 1, 1);
+      poolDummy.updateMatrix();
+      lanternPools.setMatrixAt(idx, poolDummy.matrix);
+
       root.add(lGroup);
+    });
+    lanternPools.instanceMatrix.needsUpdate = true;
+    lanternPools.computeBoundingSphere();
+    root.add(lanternPools);
+
+    if (lanternLights.length > 0) {
+      updaters.push((_dt, elapsed) => {
+        for (let i = 0; i < lanternLights.length; i++) {
+          lanternLights[i].intensity =
+            3.35 + Math.sin(elapsed * 4.4 + i * 1.9) * 0.24 + Math.cos(elapsed * 7.3 + i) * 0.1;
+        }
+      });
     }
 
     // 9. Multi-part Surrounding Cedar Forest Ring (InstancedMesh trunks + 2-tier crowns)
@@ -652,8 +790,11 @@ export class AreaBuilder {
       root.add(inst);
     }
 
-    // 10. Distant Mountain Ridge Ring & Twilight Drifting Petals
-    this.addMountainRidgeRing(root, 108, '#231b2b', area.seed);
+    // 10. Layered Mountain Ridge Rings with Twilight Valley Haze & Drifting Petals
+    this.addMountainRidgeRing(root, 98, '#251c2f', area.seed, 0.92, 26);
+    this.addHorizonHazeRing(root, 124, 34, '#7d444d', 0.24);
+    this.addMountainRidgeRing(root, 148, '#4a2f43', area.seed + 91, 1.38, 30);
+    this.addHorizonHazeRing(root, 178, 46, '#9c544e', 0.2);
     this.addAmbientParticles(root, updaters, {
       count: 75,
       spread: 68,
@@ -1027,46 +1168,188 @@ export class AreaBuilder {
     root.add(instBuildings);
     root.add(instCrowns);
 
-    // Distant second horizon layer (Mountains for School/Detention, Mega-Skyline for Shibuya/Shinjuku)
+    // Distant horizon silhouette layers (dark skyline + mountains so the arena edge never ends in an empty void)
     if (isSchool || isDetention) {
-      this.addMountainRidgeRing(root, area.size * 0.72, '#0d1320', area.seed);
+      this.addMountainRidgeRing(root, area.size * 0.68, '#0b101d', area.seed, 0.9, 26);
+      this.addMountainRidgeRing(root, area.size * 0.96, '#121b2d', area.seed + 53, 1.25, 28);
+      this.addHorizonHazeRing(root, area.size * 0.88, 36, '#0d1526', 0.3);
+
+      // Distant dark suburban/city skyline silhouettes beyond the perimeter
+      const subSkyCount = 44;
+      const subSkyMat = new THREE.MeshStandardMaterial({
+        color: '#090e1a',
+        roughness: 0.95,
+        metalness: 0.04,
+        envMapIntensity: 0.12,
+      });
+      const subSkyInst = new THREE.InstancedMesh(bGeo, subSkyMat, subSkyCount);
+      for (let i = 0; i < subSkyCount; i++) {
+        const ang = (i / subSkyCount) * Math.PI * 2 + (rand() - 0.5) * 0.06;
+        const dist = area.size * 0.64 + rand() * 34;
+        const fw = 12 + rand() * 18;
+        const fh = 22 + rand() * 44;
+        dummy.position.set(Math.cos(ang) * dist, fh * 0.5, Math.sin(ang) * dist);
+        dummy.rotation.set(0, rand() * 0.35, 0);
+        dummy.scale.set(fw, fh, fw * 0.85);
+        dummy.updateMatrix();
+        subSkyInst.setMatrixAt(i, dummy.matrix);
+      }
+      subSkyInst.instanceMatrix.needsUpdate = true;
+      subSkyInst.computeBoundingSphere();
+      root.add(subSkyInst);
     } else {
-      const farCount = 48;
+      // Multi-layered dark metropolitan skyscraper skyline with stepped crowns & aviation warning beacons
+      const farCount = 58;
       const farMat = new THREE.MeshStandardMaterial({
-        color: isShinjuku ? '#171019' : '#0d1424',
-        roughness: 0.9,
-        metalness: 0.1,
+        color: isShinjuku ? '#140d17' : '#0a101e',
+        roughness: 0.94,
+        metalness: 0.06,
+        envMapIntensity: 0.15,
       });
       const farInst = new THREE.InstancedMesh(bGeo, farMat, farCount);
+      const farCrownInst = new THREE.InstancedMesh(bGeo, farMat, farCount);
+      const beaconPositions: THREE.Vector3[] = [];
+
       for (let i = 0; i < farCount; i++) {
-        const ang = (i / farCount) * Math.PI * 2;
-        const dist = area.size * 0.74 + rand() * 44;
+        const ang = (i / farCount) * Math.PI * 2 + (rand() - 0.5) * 0.05;
+        const dist = area.size * 0.68 + rand() * 46;
         const fw = 18 + rand() * 24;
-        const fh = 42 + rand() * 68;
-        dummy.position.set(Math.cos(ang) * dist, fh * 0.5, Math.sin(ang) * dist);
-        dummy.rotation.set(0, rand() * 0.4, 0);
+        const fh = 46 + rand() * 72;
+        const fx = Math.cos(ang) * dist;
+        const fz = Math.sin(ang) * dist;
+        const ry = rand() * 0.35;
+
+        dummy.position.set(fx, fh * 0.5, fz);
+        dummy.rotation.set(0, ry, 0);
         dummy.scale.set(fw, fh, fw * 0.85);
         dummy.updateMatrix();
         farInst.setMatrixAt(i, dummy.matrix);
+
+        const crownH = 8 + rand() * 14;
+        dummy.position.set(fx, fh + crownH * 0.5, fz);
+        dummy.scale.set(fw * 0.62, crownH, fw * 0.56);
+        dummy.updateMatrix();
+        farCrownInst.setMatrixAt(i, dummy.matrix);
+
+        if (i % 3 === 0) {
+          beaconPositions.push(new THREE.Vector3(fx, fh + crownH + 0.8, fz));
+        }
       }
       farInst.instanceMatrix.needsUpdate = true;
       farInst.computeBoundingSphere();
-      root.add(farInst);
+      farCrownInst.instanceMatrix.needsUpdate = true;
+      farCrownInst.computeBoundingSphere();
+      root.add(farInst, farCrownInst);
+
+      // Outer mega-silhouette skyline melting into deep night fog
+      const megaCount = 42;
+      const megaMat = new THREE.MeshStandardMaterial({
+        color: isShinjuku ? '#100a13' : '#070b16',
+        roughness: 0.96,
+        metalness: 0.04,
+        envMapIntensity: 0.1,
+      });
+      const megaInst = new THREE.InstancedMesh(bGeo, megaMat, megaCount);
+      for (let i = 0; i < megaCount; i++) {
+        const ang = ((i + 0.5) / megaCount) * Math.PI * 2;
+        const dist = area.size * 0.92 + rand() * 44;
+        const mw = 24 + rand() * 32;
+        const mh = 76 + rand() * 88;
+        dummy.position.set(Math.cos(ang) * dist, mh * 0.5, Math.sin(ang) * dist);
+        dummy.rotation.set(0, rand() * 0.3, 0);
+        dummy.scale.set(mw, mh, mw * 0.8);
+        dummy.updateMatrix();
+        megaInst.setMatrixAt(i, dummy.matrix);
+      }
+      megaInst.instanceMatrix.needsUpdate = true;
+      megaInst.computeBoundingSphere();
+      root.add(megaInst);
+
+      if (beaconPositions.length > 0) {
+        const beaconInst = new THREE.InstancedMesh(
+          new THREE.SphereGeometry(0.65, 6, 6),
+          mats.crimsonEmissive,
+          beaconPositions.length,
+        );
+        for (let i = 0; i < beaconPositions.length; i++) {
+          dummy.position.copy(beaconPositions[i]);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          beaconInst.setMatrixAt(i, dummy.matrix);
+        }
+        beaconInst.instanceMatrix.needsUpdate = true;
+        beaconInst.computeBoundingSphere();
+        root.add(beaconInst);
+      }
+
+      this.addHorizonHazeRing(
+        root,
+        area.size * 0.86,
+        52,
+        isShinjuku ? '#241218' : '#0b1224',
+        0.34,
+      );
     }
 
-    // 4. Japanese Streetlamps with Curved Cantilever Arms & Soft Volumetric Light Cones
+    // 4. Japanese Streetlamps with Soft Fresnel Volumetric Light Cones & Asphalt Light Pools
     const lampCount = 24;
     const poleGeo = new THREE.CylinderGeometry(0.11, 0.18, 7.6, 8);
     const armGeo = new THREE.BoxGeometry(1.7, 0.14, 0.14);
     const headGeo = new THREE.BoxGeometry(0.85, 0.22, 0.42);
-    const haloGeo = new THREE.ConeGeometry(2.6, 7.2, 10, 1, true);
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: isShinjuku ? '#fca5a5' : '#93c5fd',
+    const haloGeo = new THREE.ConeGeometry(3.15, 7.35, 14, 1, true);
+    const haloMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(isShinjuku ? '#fca5a5' : '#93c5fd') },
+        uOpacity: { value: isShinjuku ? 0.16 : 0.19 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          vUv = uv;
+          vec4 localPos = vec4(position, 1.0);
+          vec3 localNorm = normal;
+          #ifdef USE_INSTANCING
+            localPos = instanceMatrix * localPos;
+            localNorm = mat3(instanceMatrix) * localNorm;
+          #endif
+          vec4 mvPos = modelViewMatrix * localPos;
+          vViewPos = -mvPos.xyz;
+          vNormalView = normalize(normalMatrix * localNorm);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          vec3 viewDir = normalize(vViewPos);
+          float edgeFade = pow(abs(dot(normalize(vNormalView), viewDir)), 1.65);
+          float vertFade = smoothstep(0.0, 0.88, vUv.y) * (1.0 - smoothstep(0.93, 1.0, vUv.y));
+          float alpha = edgeFade * vertFade * uOpacity;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
       transparent: true,
-      opacity: isShinjuku ? 0.055 : 0.065,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
+    });
+    const poolGeo = new THREE.PlaneGeometry(8.8, 8.8);
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: this.textures.lightPool,
+      color: isShinjuku ? '#fca5a5' : '#93c5fd',
+      transparent: true,
+      opacity: isShinjuku ? 0.2 : 0.26,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
     });
 
     const instPoles = new THREE.InstancedMesh(poleGeo, mats.darkMetal, lampCount);
@@ -1077,6 +1360,7 @@ export class AreaBuilder {
       lampCount,
     );
     const instHalos = new THREE.InstancedMesh(haloGeo, haloMat, lampCount);
+    const instPools = new THREE.InstancedMesh(poolGeo, poolMat, lampCount);
 
     for (let i = 0; i < lampCount; i++) {
       const side = i % 2 === 0 ? -1 : 1;
@@ -1084,6 +1368,8 @@ export class AreaBuilder {
       const lx = side * (isShibuya ? 22 : isShinjuku ? 20 : 16);
       const lz = 68 - idx * 12;
       const brokenTilt = isShinjuku && i % 3 === 0 ? side * 0.24 : 0;
+      const headX = lx - side * 1.55 - Math.sin(brokenTilt) * 3.4;
+      const headY = 7.45 - Math.abs(brokenTilt) * 1.6;
 
       dummy.position.set(lx, 3.8, lz);
       dummy.rotation.set(0, 0, brokenTilt);
@@ -1096,19 +1382,199 @@ export class AreaBuilder {
       dummy.updateMatrix();
       instArms.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(lx - side * 1.55, 7.45 - Math.abs(brokenTilt) * 1.6, lz);
+      dummy.position.set(headX, headY, lz);
+      dummy.rotation.set(0, 0, brokenTilt);
       dummy.updateMatrix();
       instHeads.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(lx - side * 1.55, 3.85 - Math.abs(brokenTilt) * 1.4, lz);
-      dummy.rotation.set(0, 0, 0);
+      dummy.position.set(headX, headY * 0.5, lz);
+      dummy.rotation.set(0, 0, brokenTilt * 0.35);
+      dummy.scale.set(1, headY / 7.35, 1);
       dummy.updateMatrix();
       instHalos.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(headX, 0.045, lz);
+      dummy.rotation.set(-Math.PI / 2, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      instPools.setMatrixAt(i, dummy.matrix);
     }
-    for (const inst of [instPoles, instArms, instHeads, instHalos]) {
+    for (const inst of [instPoles, instArms, instHeads, instHalos, instPools]) {
       inst.instanceMatrix.needsUpdate = true;
       inst.computeBoundingSphere();
       root.add(inst);
     }
+
+    // 5. Eye-level Japanese Urban Street Details (Shibuya / Shinjuku / Sugisawa roadside)
+    const streetCfg = this.createStreetDetailsConfig(area.id);
+    if (streetCfg) {
+      root.add(buildJapaneseStreetDetails(streetCfg, mats, this.textures, isSoftwareGl));
+    }
+  }
+
+  /**
+   * Non-colliding roadside layout for Japanese street details tailored to each urban/school area
+   * so none interfere with PhysicsAABB colliders, landmarks, spawn corridors, or battle arenas.
+   */
+  private createStreetDetailsConfig(areaId: string): StreetDetailsConfig | null {
+    if (areaId === 'shibuya_night') {
+      return {
+        poleChains: [
+          [
+            { x: -26.5, z: 74, rotY: 0, hasTransformer: true },
+            { x: -26.5, z: 58, rotY: 0 },
+            { x: -26.5, z: 42, rotY: 0, hasTransformer: true },
+          ],
+          [
+            { x: 26.5, z: 74, rotY: 0 },
+            { x: 26.5, z: 58, rotY: 0, hasTransformer: true },
+            { x: 26.5, z: 42, rotY: 0 },
+          ],
+          [
+            { x: -26.5, z: -28, rotY: 0, hasTransformer: true },
+            { x: -26.5, z: -44, rotY: 0 },
+            { x: -26.5, z: -60, rotY: 0, hasTransformer: true },
+          ],
+          [
+            { x: 26.5, z: -28, rotY: 0 },
+            { x: 26.5, z: -44, rotY: 0, hasTransformer: true },
+            { x: 26.5, z: -60, rotY: 0 },
+          ],
+        ],
+        guardrails: [
+          { x1: -23.8, z1: 40, x2: -23.8, z2: 74 },
+          { x1: 23.8, z1: 40, x2: 23.8, z2: 74 },
+          { x1: -23.8, z1: -56, x2: -23.8, z2: -26 },
+          { x1: 23.8, z1: -56, x2: 23.8, z2: -26 },
+        ],
+        signals: [
+          { x: -23.5, z: 58, rotY: 0, greenActive: true },
+          { x: 23.5, z: 58, rotY: Math.PI, greenActive: false },
+          { x: -23.5, z: -52, rotY: 0, greenActive: false },
+          { x: 23.5, z: -52, rotY: Math.PI, greenActive: true },
+        ],
+        vendingMachines: [
+          { x: -31.4, z: 24, rotY: Math.PI / 2, yOffset: 0.26, bodyTint: '#cbd5e1' },
+          { x: 31.4, z: 22, rotY: -Math.PI / 2, yOffset: 0.26, bodyTint: '#94a3b8' },
+          { x: -28.6, z: 46, rotY: Math.PI / 2, yOffset: 0.26, bodyTint: '#883232' },
+          { x: 28.6, z: 44, rotY: -Math.PI / 2, yOffset: 0.26, bodyTint: '#cbd5e1' },
+          { x: -32.2, z: -24, rotY: Math.PI / 2, yOffset: 0.26, bodyTint: '#283d59' },
+          { x: 32.2, z: -24, rotY: -Math.PI / 2, yOffset: 0.26, bodyTint: '#cbd5e1' },
+        ],
+        verticalSigns: [
+          { x: -33.0, z: 10, y: 4.8, rotY: Math.PI / 2, variant: 'A' },
+          { x: -33.0, z: 22, y: 6.2, rotY: Math.PI / 2, variant: 'B' },
+          { x: 33.0, z: 10, y: 5.2, rotY: -Math.PI / 2, variant: 'B' },
+          { x: 33.0, z: 22, y: 4.4, rotY: -Math.PI / 2, variant: 'A' },
+          { x: -33.2, z: -32, y: 5.8, rotY: Math.PI / 2, variant: 'A' },
+          { x: -33.2, z: -44, y: 4.6, rotY: Math.PI / 2, variant: 'B' },
+          { x: 34.0, z: -32, y: 5.5, rotY: -Math.PI / 2, variant: 'B' },
+          { x: 34.0, z: -44, y: 6.4, rotY: -Math.PI / 2, variant: 'A' },
+          { x: -27.5, z: 50, y: 4.2, rotY: Math.PI / 2, variant: 'A', withPole: true },
+          { x: 27.5, z: -48, y: 4.2, rotY: -Math.PI / 2, variant: 'B', withPole: true },
+        ],
+      };
+    }
+
+    if (areaId === 'shinjuku_showdown') {
+      return {
+        isRuined: true,
+        poleChains: [
+          [
+            { x: -25.5, z: 82, rotY: 0, tiltZ: -0.06, hasTransformer: true },
+            { x: -25.5, z: 64, rotY: 0, tiltZ: 0.11 },
+            { x: -25.5, z: 46, rotY: 0, tiltZ: -0.14, hasTransformer: true },
+          ],
+          [
+            { x: 25.5, z: 82, rotY: 0, tiltZ: 0.08 },
+            { x: 25.5, z: 64, rotY: 0, tiltZ: -0.09, hasTransformer: true },
+            { x: 25.5, z: 46, rotY: 0, tiltZ: 0.12 },
+            { x: 25.5, z: 26, rotY: 0, tiltZ: -0.16 },
+          ],
+          [
+            { x: -32.0, z: -12, rotY: 0, tiltZ: 0.14, hasTransformer: true },
+            { x: -32.0, z: -32, rotY: 0, tiltZ: -0.08 },
+            { x: -32.0, z: -52, rotY: 0, tiltZ: 0.18 },
+          ],
+          [
+            { x: 32.0, z: -12, rotY: 0, tiltZ: -0.1 },
+            { x: 32.0, z: -32, rotY: 0, tiltZ: 0.15, hasTransformer: true },
+            { x: 32.0, z: -52, rotY: 0, tiltZ: -0.12 },
+          ],
+        ],
+        guardrails: [
+          { x1: -23.6, z1: 42, x2: -23.6, z2: 84 },
+          { x1: 23.6, z1: 40, x2: 23.6, z2: 84 },
+          { x1: -23.6, z1: -26, x2: -23.6, z2: -4 },
+          { x1: 23.6, z1: -32, x2: 23.6, z2: -10 },
+        ],
+        signals: [
+          { x: -23.5, z: 56, rotY: 0, tiltZ: -0.12, greenActive: false },
+          { x: 23.5, z: 56, rotY: Math.PI, tiltZ: 0.08, greenActive: false },
+          { x: -23.5, z: -18, rotY: 0, tiltZ: 0.15, greenActive: false },
+          { x: 23.5, z: -18, rotY: Math.PI, tiltZ: -0.11, greenActive: true },
+        ],
+        vendingMachines: [
+          { x: -27.5, z: 66, rotY: Math.PI / 2, bodyTint: '#94a3b8' },
+          { x: 27.5, z: 54, rotY: -Math.PI / 2, bodyTint: '#7f2d2d' },
+          { x: 28.5, z: -14, rotY: -Math.PI / 2, bodyTint: '#64748b' },
+          { x: -29.5, z: -24, rotY: Math.PI / 2, bodyTint: '#94a3b8' },
+        ],
+        verticalSigns: [
+          { x: -37.8, z: -20, y: 5.4, rotY: Math.PI / 2, variant: 'A', tiltZ: 0.14 },
+          { x: -37.8, z: -36, y: 6.2, rotY: Math.PI / 2, variant: 'B', tiltZ: -0.18 },
+          { x: 37.8, z: -20, y: 5.0, rotY: -Math.PI / 2, variant: 'B', tiltZ: -0.12 },
+          { x: 37.8, z: -36, y: 6.0, rotY: -Math.PI / 2, variant: 'A', tiltZ: 0.16 },
+          { x: -27.2, z: 60, y: 4.2, rotY: Math.PI / 2, variant: 'A', tiltZ: 0.1, withPole: true },
+          { x: 27.2, z: 48, y: 4.0, rotY: -Math.PI / 2, variant: 'B', tiltZ: -0.14, withPole: true },
+        ],
+      };
+    }
+
+    if (areaId === 'sugisawa_high') {
+      return {
+        poleChains: [
+          // East-west roadside utility pole line in front of the school gate
+          [
+            { x: -46, z: 59.5, rotY: Math.PI / 2, hasTransformer: true },
+            { x: -30, z: 59.5, rotY: Math.PI / 2 },
+            { x: -14, z: 59.5, rotY: Math.PI / 2, hasTransformer: true },
+            { x: 14, z: 59.5, rotY: Math.PI / 2 },
+            { x: 30, z: 59.5, rotY: Math.PI / 2, hasTransformer: true },
+            { x: 46, z: 59.5, rotY: Math.PI / 2 },
+          ],
+          // Opposite curb east-west utility line along south edge of commuter road
+          [
+            { x: -38, z: 73.5, rotY: Math.PI / 2 },
+            { x: -16, z: 73.5, rotY: Math.PI / 2, hasTransformer: true },
+            { x: 16, z: 73.5, rotY: Math.PI / 2 },
+            { x: 38, z: 73.5, rotY: Math.PI / 2 },
+          ],
+        ],
+        guardrails: [
+          { x1: -46, z1: 56.8, x2: -11.5, z2: 56.8 },
+          { x1: 11.5, z1: 56.8, x2: 46, z2: 56.8 },
+          { x1: -46, z1: 71.2, x2: -14, z2: 71.2 },
+          { x1: 14, z1: 71.2, x2: 46, z2: 71.2 },
+        ],
+        signals: [
+          { x: -12.8, z: 59.0, rotY: 0, greenActive: true },
+          { x: 12.8, z: 70.5, rotY: Math.PI, greenActive: false },
+        ],
+        vendingMachines: [
+          { x: -11.8, z: 52.8, rotY: 0, bodyTint: '#cbd5e1' },
+          { x: 11.8, z: 52.8, rotY: 0, bodyTint: '#883232' },
+          { x: 31.2, z: 24.0, rotY: -Math.PI / 2, bodyTint: '#cbd5e1' },
+        ],
+        verticalSigns: [
+          { x: -24, z: 72.8, y: 4.1, rotY: Math.PI, variant: 'A', withPole: true },
+          { x: 24, z: 72.8, y: 4.1, rotY: Math.PI, variant: 'B', withPole: true },
+          { x: -42, z: 72.8, y: 4.3, rotY: Math.PI, variant: 'B', withPole: true },
+          { x: 42, z: 72.8, y: 4.3, rotY: Math.PI, variant: 'A', withPole: true },
+        ],
+      };
+    }
+
+    return null;
   }
 }

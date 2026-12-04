@@ -17,6 +17,10 @@ export interface ProceduralTextureSet {
   neonSignA: THREE.CanvasTexture;
   neonSignB: THREE.CanvasTexture;
   neonSignC: THREE.CanvasTexture;
+  vendingFront: THREE.CanvasTexture;
+  verticalSignA: THREE.CanvasTexture;
+  verticalSignB: THREE.CanvasTexture;
+  lightPool: THREE.CanvasTexture;
   craterDecal: THREE.CanvasTexture;
   contactShadow: THREE.CanvasTexture;
   lavaFloor: THREE.CanvasTexture;
@@ -581,6 +585,133 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
   }
   const voidFloor = finalizeTexture(voidC, maxAniso, 10, 10, true);
 
+  // 17. Japanese Vending Machine Front Display (softly lit 3-tier beverage showcase)
+  const [vendC, vendCtx] = makeCanvas(256, 512);
+  vendCtx.fillStyle = '#1b202a';
+  vendCtx.fillRect(0, 0, 256, 512);
+  // Subtle metallic bevel border
+  vendCtx.strokeStyle = '#334155';
+  vendCtx.lineWidth = 8;
+  vendCtx.strokeRect(4, 4, 248, 504);
+  // Illuminated upper beverage showcase window
+  const showcaseGrad = vendCtx.createLinearGradient(0, 26, 0, 290);
+  showcaseGrad.addColorStop(0, '#dbeafe');
+  showcaseGrad.addColorStop(0.55, '#bfdbfe');
+  showcaseGrad.addColorStop(1, '#93c5fd');
+  vendCtx.fillStyle = showcaseGrad;
+  vendCtx.fillRect(18, 26, 220, 256);
+  // 3 display shelves with miniature drink cans/bottles & cold(blue)/hot(red) price strips
+  const canPalette = ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#0284c7', '#475569', '#ea580c'];
+  for (let row = 0; row < 3; row++) {
+    const sy = 42 + row * 82;
+    // Soft white backlight strip behind cans
+    vendCtx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    vendCtx.fillRect(22, sy, 212, 50);
+    for (let col = 0; col < 7; col++) {
+      const cx = 28 + col * 29;
+      vendCtx.fillStyle = canPalette[(row * 5 + col) % canPalette.length];
+      vendCtx.fillRect(cx, sy + 10, 18, 38);
+      vendCtx.fillStyle = 'rgba(255,255,255,0.45)';
+      vendCtx.fillRect(cx + 3, sy + 14, 4, 28);
+    }
+    // Shelf bar & cold/hot bar
+    vendCtx.fillStyle = '#1e293b';
+    vendCtx.fillRect(18, sy + 50, 220, 8);
+    vendCtx.fillStyle = row === 2 ? '#ef4444' : '#38bdf8';
+    vendCtx.fillRect(22, sy + 59, 212, 7);
+    // Small push buttons
+    for (let col = 0; col < 7; col++) {
+      vendCtx.fillStyle = '#e2e8f0';
+      vendCtx.fillRect(30 + col * 29, sy + 68, 14, 6);
+    }
+  }
+  // Middle dark control strip (coin slot & digital indicator)
+  vendCtx.fillStyle = '#11161f';
+  vendCtx.fillRect(18, 294, 220, 56);
+  vendCtx.fillStyle = '#38bdf8';
+  vendCtx.fillRect(166, 308, 46, 16);
+  vendCtx.fillStyle = '#475569';
+  vendCtx.fillRect(34, 306, 84, 30);
+  // Lower recessed dispense flap
+  vendCtx.fillStyle = '#0c1017';
+  vendCtx.fillRect(26, 372, 204, 96);
+  vendCtx.strokeStyle = '#334155';
+  vendCtx.lineWidth = 4;
+  vendCtx.strokeRect(26, 372, 204, 96);
+  const vendingFront = finalizeTexture(vendC, maxAniso, 1, 1, true);
+  vendingFront.wrapS = THREE.ClampToEdgeWrapping;
+  vendingFront.wrapT = THREE.ClampToEdgeWrapping;
+
+  // 18. Restrained Japanese Vertical Projecting Shop Signs (袖看板)
+  const makeVerticalShopSign = (
+    bg: string,
+    border: string,
+    textCol: string,
+    accentCol: string,
+    chars: string[],
+    footer: string,
+  ): THREE.CanvasTexture => {
+    const [sc, sctx] = makeCanvas(128, 384);
+    sctx.fillStyle = bg;
+    sctx.fillRect(0, 0, 128, 384);
+    sctx.strokeStyle = border;
+    sctx.lineWidth = 6;
+    sctx.strokeRect(8, 8, 112, 368);
+    // Subtle header accent bar
+    sctx.fillStyle = accentCol;
+    sctx.fillRect(16, 16, 96, 14);
+
+    sctx.fillStyle = textCol;
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.font = '700 52px "Shippori Mincho", sans-serif';
+    const spacing = 68;
+    const startY = 82;
+    chars.forEach((ch, idx) => {
+      sctx.fillText(ch, 64, startY + idx * spacing);
+    });
+
+    sctx.fillStyle = accentCol;
+    sctx.font = '600 18px sans-serif';
+    sctx.fillText(footer, 64, 352);
+
+    const tex = finalizeTexture(sc, maxAniso, 1, 1, true);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    return tex;
+  };
+
+  const verticalSignA = makeVerticalShopSign(
+    '#0e1a2b',
+    '#475569',
+    '#e2e8f0',
+    '#7dd3fc',
+    ['純', '喫', '茶', '店'],
+    '2F / OPEN',
+  );
+  const verticalSignB = makeVerticalShopSign(
+    '#201218',
+    '#644752',
+    '#f5e6d3',
+    '#f59e0b',
+    ['書', '店', '文', '具'],
+    'B1F - 3F',
+  );
+
+  // 19. Soft Radial Light Pool Texture (for streetlight & vending ground glow pools)
+  const [lpC, lpCtx] = makeCanvas(256, 256);
+  lpCtx.clearRect(0, 0, 256, 256);
+  const lpGrad = lpCtx.createRadialGradient(128, 128, 4, 128, 128, 124);
+  lpGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+  lpGrad.addColorStop(0.28, 'rgba(255, 255, 255, 0.45)');
+  lpGrad.addColorStop(0.62, 'rgba(255, 255, 255, 0.14)');
+  lpGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  lpCtx.fillStyle = lpGrad;
+  lpCtx.fillRect(0, 0, 256, 256);
+  const lightPool = finalizeTexture(lpC, maxAniso, 1, 1, true);
+  lightPool.wrapS = THREE.ClampToEdgeWrapping;
+  lightPool.wrapT = THREE.ClampToEdgeWrapping;
+
   return {
     courtyardStone,
     stoneBump,
@@ -598,6 +729,10 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
     neonSignA,
     neonSignB,
     neonSignC,
+    vendingFront,
+    verticalSignA,
+    verticalSignB,
+    lightPool,
     craterDecal,
     contactShadow,
     lavaFloor,

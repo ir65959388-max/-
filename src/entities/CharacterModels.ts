@@ -442,8 +442,8 @@ export function buildPlayerModel(
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: '#e6c3a8', roughness: 0.72, metalness: 0.02 });
-  const darkBootMat = new THREE.MeshStandardMaterial({ color: '#13151b', roughness: 0.55, metalness: 0.18 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#e6c3a8', roughness: 0.86, metalness: 0.0 });
+  const darkBootMat = new THREE.MeshStandardMaterial({ color: '#13151b', roughness: 0.78, metalness: 0.06 });
 
   // Palette per character
   const palettes: Record<
@@ -461,23 +461,23 @@ export function buildPlayerModel(
 
   const coatMat = new THREE.MeshStandardMaterial({
     color: pal.coat,
-    roughness: charId === 'irena_oc' ? 0.35 : 0.68,
-    metalness: charId === 'irena_oc' ? 0.38 : 0.08,
+    roughness: charId === 'irena_oc' ? 0.78 : 0.86,
+    metalness: charId === 'irena_oc' ? 0.08 : 0.03,
   });
   const accentMat = new THREE.MeshStandardMaterial({
     color: pal.accent,
-    roughness: 0.45,
-    metalness: 0.25,
+    roughness: 0.8,
+    metalness: 0.05,
   });
   const pantsMat = new THREE.MeshStandardMaterial({
     color: pal.pants,
-    roughness: 0.78,
-    metalness: 0.05,
+    roughness: 0.88,
+    metalness: 0.02,
   });
   const hairMat = new THREE.MeshStandardMaterial({
     color: pal.hair,
-    roughness: 0.6,
-    metalness: 0.12,
+    roughness: 0.82,
+    metalness: 0.04,
   });
 
   // Legs (articulated from hip)
@@ -827,36 +827,36 @@ export function buildEnemyModel(
   const hitFlashMats: THREE.MeshStandardMaterial[] = [];
   const mainMat = new THREE.MeshStandardMaterial({
     color: colorHex,
-    roughness: 0.68,
-    metalness: 0.14,
+    roughness: 0.86,
+    metalness: 0.04,
   });
   const accentMat = new THREE.MeshStandardMaterial({
     color: accentHex,
     emissive: accentHex,
-    emissiveIntensity: 0.65,
-    roughness: 0.3,
-    metalness: 0.3,
+    emissiveIntensity: 0.55,
+    roughness: 0.58,
+    metalness: 0.08,
   });
   const darkFleshMat = new THREE.MeshStandardMaterial({
     color: '#17111e',
-    roughness: 0.82,
-    metalness: 0.12,
+    roughness: 0.92,
+    metalness: 0.03,
   });
   const boneMat = new THREE.MeshStandardMaterial({
     color: '#dfd8c8',
-    roughness: 0.55,
-    metalness: 0.08,
+    roughness: 0.78,
+    metalness: 0.02,
   });
   const blackInkMat = new THREE.MeshStandardMaterial({
     color: '#0b0c10',
-    roughness: 0.72,
-    metalness: 0.15,
+    roughness: 0.88,
+    metalness: 0.04,
   });
   const scleraMat = new THREE.MeshStandardMaterial({
     color: '#f8fafc',
     emissive: '#fef3c7',
     emissiveIntensity: 0.35,
-    roughness: 0.25,
+    roughness: 0.5,
   });
   hitFlashMats.push(mainMat, accentMat);
 

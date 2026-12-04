@@ -187,8 +187,9 @@ export class AreaBuilder {
       bumpMap: area.isHub ? this.textures.stoneBump : this.textures.asphaltBump,
       bumpScale: area.isHub ? 0.16 : 0.08,
       color: new THREE.Color(area.isHub ? '#cbbcc0' : isShinjuku ? '#9b919d' : '#9aa9bf'),
-      roughness: area.isHub ? 0.84 : 0.68,
-      metalness: area.isHub ? 0.06 : 0.18,
+      roughness: area.isHub ? 0.94 : 0.92,
+      metalness: 0.02,
+      envMapIntensity: 0.2,
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
@@ -688,8 +689,9 @@ export class AreaBuilder {
           map: this.textures.shibuyaCrosswalk,
           bumpMap: this.textures.asphaltBump,
           bumpScale: 0.06,
-          roughness: 0.52,
-          metalness: 0.24,
+          roughness: 0.88,
+          metalness: 0.04,
+          envMapIntensity: 0.25,
           polygonOffset: true,
           polygonOffsetFactor: -1,
         }),

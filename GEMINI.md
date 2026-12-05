@@ -24,6 +24,8 @@
 - `src/ui/`：`HudOverlay.tsx` / `HubMenuModal.tsx` / `FreeBattleDrawer.tsx`
 
 ## 5. 開発・Git運用ルール（AI Studio / Antigravity / GitHub CLI 併用）
+- **作業ログ記録（必須）**：1回の作業を完了するごとに、必ずリポジトリ直下の `WORKLOG.md` へ**「何をしたか（作業内容・主な変更ファイル・検証結果）」**と**「自分は誰か（AI Studio / Antigravity / 使用エージェント名・ユーザー名等）」**を所定のフォーマットで先頭へ追記すること
 - 変更は最小差分を心がけ、1,000行超のファイル（`VfxSystem.ts` / `CharacterModels.ts` / `StageArchitecture.ts` / `CombatSystem.ts` 等）を編集する際は既存仕様を壊さないこと
 - 新規ロジックが大きくなる場合は無理に既存ファイルへ詰め込まず、モジュール分割を提案する
 - 応答は日本語、コミットメッセージは Conventional Commits（`feat:` / `fix:` / `style:` / `refactor:` / `docs:`）で簡潔に書く
+

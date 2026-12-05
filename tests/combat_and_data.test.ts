@@ -159,3 +159,31 @@ test('selectEnemyAttack prevents heavy ultimate repeats and adapts to distance',
   assert.equal(selectEnemyAttack(simpleSpec, 4, false, null, () => 0.4), 'boss_cleave');
   assert.equal(selectEnemyAttack(simpleSpec, 24, false, null, () => 0.4), 'curse_bolt');
 });
+
+test('Character skills have positive cooldowns and CombatSystem clamps/resets them cleanly', () => {
+  for (const c of CHARACTERS) {
+    for (const sk of c.skills) {
+      assert.ok(sk.cooldown > 0, `${c.id}/${sk.name} cooldown must be non-zero`);
+    }
+  }
+  const combat = new CombatSystem(getCharacterById('yuji'), 'slaughter_demon', [], 1, 0);
+  Reflect.set(combat, 'skillCooldowns', [-3, Number.NaN, 2]);
+  combat.clampCooldowns();
+  assert.deepEqual(Reflect.get(combat, 'skillCooldowns'), [0, 0, 2]);
+  Reflect.set(combat, 'skillCooldowns', [5, 4, 3]);
+  combat.recomputeStats(true);
+  assert.deepEqual(Reflect.get(combat, 'skillCooldowns'), [0, 0, 0]);
+});
+
+test('Gojo infinityBarrier, Toji parkour_master and Yuji blackFlashStreak mechanics', () => {
+  assert.equal(getCharacterById('gojo').infinityBarrier, true);
+  assert.equal(getCharacterById('toji').flightType, 'parkour_master');
+  assert.equal(getCharacterById('toji').infinityBarrier, false);
+
+  const yuji = new CombatSystem(getCharacterById('yuji'), 'slaughter_demon', [], 1, 0);
+  assert.equal(yuji.getBlackFlashStreak(), 0);
+  Reflect.set(yuji, 'blackFlashStreak', 3);
+  yuji.recomputeStats(true);
+  assert.equal(yuji.getBlackFlashStreak(), 0);
+  assert.equal(yuji.zoneTimer, 0);
+});

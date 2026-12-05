@@ -38,7 +38,7 @@
         "name": "逕庭拳",
         "description": "強烈な打撃の直後に時間差の呪力衝撃が炸裂する2段打撃。",
         "ceCost": 18,
-        "cooldown": 0,
+        "cooldown": 2.5,
         "power": 2.1,
         "range": 5.5
       },
@@ -48,7 +48,7 @@
         "name": "呪力跳躍撃",
         "description": "上空へ跳び上がり急降下で地面を叩き砕く範囲衝撃波。",
         "ceCost": 24,
-        "cooldown": 0,
+        "cooldown": 4.5,
         "power": 2.6,
         "range": 7.5
       },
@@ -58,7 +58,7 @@
         "name": "発勁・連撃",
         "description": "目にも留まらぬ高速の呪力ラッシュを浴びせ、黒閃の起点を作る。",
         "ceCost": 28,
-        "cooldown": 0,
+        "cooldown": 3.5,
         "power": 3.1,
         "range": 6.0
       }
@@ -113,7 +113,7 @@
         "name": "玉犬「渾」",
         "description": "自動追尾して鋭い爪撃を繰り返す式神「玉犬・渾」を召喚する。",
         "ceCost": 22,
-        "cooldown": 0,
+        "cooldown": 4,
         "power": 1.8,
         "range": 18.0
       },
@@ -123,7 +123,7 @@
         "name": "鵺",
         "description": "式神「鵺」を呼び出し空中へ滑空しつつ周囲へ感電落雷を落とす。",
         "ceCost": 26,
-        "cooldown": 0,
+        "cooldown": 3,
         "power": 2.3,
         "range": 11.0
       },
@@ -133,7 +133,7 @@
         "name": "脱兎",
         "description": "無数の兎の式神を展開し、敵の視線とターゲットを完全に逸らす。",
         "ceCost": 20,
-        "cooldown": 0,
+        "cooldown": 5,
         "power": 1.1,
         "range": 10.0
       }
@@ -190,7 +190,7 @@
         "name": "術式順転「蒼」",
         "description": "前方に強力な負の重力球を生成し、周囲の敵を一点に引き寄せて圧壊する。",
         "ceCost": 22,
-        "cooldown": 0,
+        "cooldown": 2.5,
         "power": 2.3,
         "range": 22.0
       },
@@ -200,7 +200,7 @@
         "name": "術式反転「赫」",
         "description": "無限の斥力を凝縮して放ち、直線上の敵を吹き飛ばす超高速衝撃波。",
         "ceCost": 28,
-        "cooldown": 0,
+        "cooldown": 3.5,
         "power": 3.0,
         "range": 26.0
       },
@@ -210,7 +210,7 @@
         "name": "虚式「茈」",
         "description": "蒼と赫を衝突させた仮想の質量を撃ち出し、直線上の全てを消し飛ばす極大砲。",
         "ceCost": 52,
-        "cooldown": 0,
+        "cooldown": 6.5,
         "power": 5.4,
         "range": 42.0
       }
@@ -267,7 +267,7 @@
         "name": "解",
         "description": "不可視の超高速斬撃を前方へ多段射出する防御貫通の飛ぶ斬撃。",
         "ceCost": 18,
-        "cooldown": 0,
+        "cooldown": 1.5,
         "power": 2.4,
         "range": 28.0
       },
@@ -277,7 +277,7 @@
         "name": "捌",
         "description": "至近距離の敵へ最大HP割合に応じた超高火力の精密多段斬撃を叩き込む。",
         "ceCost": 28,
-        "cooldown": 0,
+        "cooldown": 3.5,
         "power": 3.4,
         "range": 7.5
       },
@@ -287,7 +287,7 @@
         "name": "竈「開」",
         "description": "熾烈な炎の矢を放ち、着弾点を中心に広範囲を焼き尽くす大爆発を起こす。",
         "ceCost": 48,
-        "cooldown": 0,
+        "cooldown": 6,
         "power": 5.0,
         "range": 34.0
       }
@@ -344,7 +344,7 @@
         "name": "游雲・烈撃",
         "description": "特級呪具・游雲の純粋な怪力で敵を粉砕する超高火力3連打ち下ろし。",
         "ceCost": 0,
-        "cooldown": 0,
+        "cooldown": 3,
         "power": 3.1,
         "range": 6.5
       },
@@ -354,7 +354,7 @@
         "name": "天逆鉾・突き",
         "description": "敵のバリア・外殻・領域核を強制解除する高速の貫通突き。",
         "ceCost": 0,
-        "cooldown": 0,
+        "cooldown": 4.5,
         "power": 2.8,
         "range": 8.0
       },
@@ -364,7 +364,7 @@
         "name": "万里ノ鎖・引き寄せ",
         "description": "遠距離の敵やビル壁面へ鎖を射出し、瞬時に間合いを詰めて斬り抜ける。",
         "ceCost": 0,
-        "cooldown": 0,
+        "cooldown": 4,
         "power": 2.2,
         "range": 30.0
       }
@@ -419,7 +419,7 @@
         "name": "創造：浮遊剣",
         "description": "背後に黒曜石と金の浮遊剣を3本創り出し、標的に向けて高速射出。場に剣が残存する。",
         "ceCost": 15,
-        "cooldown": 0,
+        "cooldown": 2,
         "power": 2.0,
         "range": 26.0
       },
@@ -429,7 +429,7 @@
         "name": "創造：黒碑",
         "description": "地上では盾兼足場となる黒碑を創造。空中では敵頭上に巨塊を創って落下粉砕する。",
         "ceCost": 20,
-        "cooldown": 0,
+        "cooldown": 4.5,
         "power": 2.7,
         "range": 20.0
       },
@@ -439,7 +439,7 @@
         "name": "破壊：事象破砕",
         "description": "前方の空間をパリンと割る破壊波を放ち、場に残った浮遊剣と黒碑をすべて誘爆させる。",
         "ceCost": 25,
-        "cooldown": 0,
+        "cooldown": 6.5,
         "power": 2.9,
         "range": 18.0
       }
@@ -460,7 +460,7 @@
           "name": "羽刃散華",
           "description": "アシンメトリー翼から破壊属性を帯びた無数の羽刃を一斉射出し、命中時に破壊爆発を起こす。",
           "ceCost": 10,
-          "cooldown": 0,
+          "cooldown": 2,
           "power": 2.6,
           "range": 30.0
         },
@@ -470,7 +470,7 @@
           "name": "完全解放（リリース）",
           "description": "場に創った浮遊剣・黒碑・羽を一点へ取り込み、取り込んだ量に比例して威力が跳ね上がる金と黒のカオス光線を放つ。",
           "ceCost": 35,
-          "cooldown": 0,
+          "cooldown": 4,
           "power": 4.2,
           "range": 44.0,
           "absorbsCreatedObjects": true
@@ -481,7 +481,7 @@
           "name": "混沌喰い（カオス・イーター）",
           "description": "金の亀裂を纏う破壊の黒龍が真下から突き上げ周囲を喰らい、自らを一気に上空へ運び上げて空中戦へ移行する。",
           "ceCost": 30,
-          "cooldown": 0,
+          "cooldown": 6.5,
           "power": 4.6,
           "range": 16.0,
           "liftsPlayerSkyward": true

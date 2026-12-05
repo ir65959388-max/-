@@ -84,6 +84,7 @@ export class CombatSystem {
   private meleeCooldown = 0;
   private comboStep = 0;
   private comboResetTimer = 0;
+  private blackFlashStreak = 0;
   private blackFlashWindowTimer = 0;
   private blackFlashWindowDuration = 0.28;
   private blackFlashTarget: EnemyInstance | null = null;
@@ -135,6 +136,14 @@ export class CombatSystem {
     return this.vows.some((v) => v.id === id);
   }
 
+  /** Keeps every skill cooldown finite and non-negative. */
+  public clampCooldowns(): void {
+    for (let i = 0; i < this.skillCooldowns.length; i++) {
+      const v = this.skillCooldowns[i];
+      this.skillCooldowns[i] = Number.isFinite(v) ? Math.max(0, v) : 0;
+    }
+  }
+
   public recomputeStats(resetVitals: boolean): void {
     const lvScale = 1 + (this.refinementLv - 1) * 0.08;
     const balanceHpMult = this.hasVow('balance_of_life') ? 1.45 : 1.0;
@@ -145,6 +154,7 @@ export class CombatSystem {
       this.ce = this.maxCe;
       this.domainGauge = 35; // start with partial gauge so action ramps fast
       this.zoneTimer = 0;
+      this.blackFlashStreak = 0;
       this.burnoutTimer = 0;
       this.awakeningTimer = 0;
       this.chaosTimer = 0;
@@ -154,6 +164,7 @@ export class CombatSystem {
       this.damageInvulnTimer = 0;
       this.chainCount = 0;
       this.skillCooldowns = [0, 0, 0];
+      this.clampCooldowns();
       this.metrics.reset();
     } else {
       this.hp = Math.min(this.hp, this.maxHp);
@@ -201,6 +212,10 @@ export class CombatSystem {
 
   public getSkillCooldowns(): [number, number, number] {
     return this.skillCooldowns;
+  }
+
+  public getBlackFlashStreak(): number {
+    return this.blackFlashStreak;
   }
 
   public getBlackFlashReady(): boolean {
@@ -269,6 +284,23 @@ export class CombatSystem {
       mult *= 1.28;
     }
     return mult;
+  }
+
+  /** Gojo Infinity reactive pulse: crisp cyan ring and a slight knock-back of close attackers. */
+  private infinityPushback(player: PlayerController, enemies: EnemyAIManager, vfx: VfxSystem): void {
+    vfx.spawnShockwave(player.position.clone().add(new THREE.Vector3(0, 1.0, 0)), '#22d3ee', 0.35, 4.4, 0.28, true);
+    for (const e of enemies.getAllTargets()) {
+      if (e.spec.isDummy || !e.alive) continue;
+      const dx = e.position.x - player.position.x;
+      const dz = e.position.z - player.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 5.5) continue;
+      const nx = dist > 0.001 ? dx / dist : 0;
+      const nz = dist > 0.001 ? dz / dist : 1;
+      e.velocity.x += nx * 9;
+      e.velocity.z += nz * 9;
+      e.stunTimer = Math.max(e.stunTimer, 0.22);
+    }
   }
 
   public receivePlayerDamage(
@@ -375,6 +407,7 @@ export class CombatSystem {
         this.spendCe(ceDrain);
         vfx.spawnShockwave(player.position.clone().add(new THREE.Vector3(0, 1.3, 0)), '#60a5fa', 0.4, 2.4, 0.25, true);
         callbacks.onFloatingDamage(player.position.clone().add(new THREE.Vector3(0, 2.2, 0)), 0, '#60a5fa', '無限・無効化');
+        this.infinityPushback(player, enemies, vfx);
         return;
       }
     }
@@ -434,6 +467,8 @@ export class CombatSystem {
     // Timers
     if (this.damageInvulnTimer > 0) this.damageInvulnTimer = Math.max(0, this.damageInvulnTimer - dt);
     if (this.zoneTimer > 0) this.zoneTimer = Math.max(0, this.zoneTimer - dt);
+    if (this.zoneTimer <= 0) this.blackFlashStreak = 0;
+    this.clampCooldowns();
     if (this.burnoutTimer > 0) this.burnoutTimer = Math.max(0, this.burnoutTimer - dt);
     if (this.awakeningTimer > 0) this.awakeningTimer = Math.max(0, this.awakeningTimer - dt);
     if (this.chaosTransformTimer > 0) {
@@ -1239,7 +1274,8 @@ export class CombatSystem {
         hitEnemy = e;
         const formDmgMult = isIrena ? (form === 'hammer' ? 1.28 : form === 'spear' ? 1.12 : 1.0) : 1.0;
         const stepMult = (step === 2 ? 1.45 : step === 1 ? 1.15 : 1.0) * formDmgMult;
-        const dmg = this.charSpec.baseAtk * stepMult * this.getDamageMultiplier(missionTime, true);
+        const parkourMult = this.charSpec.flightType === 'parkour_master' && (!player.grounded || player.isParkourBoostActive()) ? 1.22 : 1.0;
+        const dmg = this.charSpec.baseAtk * stepMult * parkourMult * this.getDamageMultiplier(missionTime, true);
         const res = enemies.applyDamage(
           e,
           dmg,
@@ -1343,9 +1379,12 @@ export class CombatSystem {
 
     // 90ms Hitstop + Black-Crimson Lightning + Camera Shake + FOV Zoom Punch + Zone State
     this.hitstopTimer = 0.09;
+    const chained = this.zoneTimer > 0 ? this.blackFlashStreak : 0;
+    this.blackFlashStreak = chained + 1;
+    const streakStep = Math.min(4, chained);
     this.zoneTimer = this.charSpec.zoneDuration;
-    if (this.maxCe > 0) this.ce = Math.min(this.maxCe, this.ce + 40);
-    this.domainGauge = Math.min(100, this.domainGauge + 30);
+    if (this.maxCe > 0) this.ce = Math.min(this.maxCe, this.ce + 40 + streakStep * 8);
+    this.domainGauge = Math.min(100, this.domainGauge + 30 + streakStep * 5);
 
     vfx.spawnBlackFlash(target.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
     player.triggerCameraShake(0.55);

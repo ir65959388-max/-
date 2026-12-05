@@ -101,6 +101,11 @@ export class GameEngine {
   private destroyed = false;
   private menuOpen = false;
   private elapsed = 0;
+  private slowMoTimer = 0;
+  private slowMoScale = 1.0;
+  private damageFlashAlpha = 0;
+  private parryBanner: { id: number; label: string; sublabel?: string; color: string } | null = null;
+  private parryBannerTimer = 0;
 
   constructor(container: HTMLElement, listeners: EngineListeners) {
     this.container = container;
@@ -209,6 +214,11 @@ export class GameEngine {
     this.enemies.clear();
     this.lockedEnemyId = null;
     this.currentAreaUpdate = null;
+    this.slowMoTimer = 0;
+    this.slowMoScale = 1.0;
+    this.damageFlashAlpha = 0;
+    this.parryBanner = null;
+    this.parryBannerTimer = 0;
     if (this.currentAreaRoot) {
       disposeObject3D(this.currentAreaRoot);
       this.scene.remove(this.currentAreaRoot);
@@ -678,8 +688,40 @@ export class GameEngine {
     }
   }
 
-  private stepSimulation(dt: number): void {
-    this.input.updateHoldTimers(dt);
+  private triggerSlowMo(scale: number, duration: number): void {
+    const activeScale = this.slowMoTimer > 0 ? this.slowMoScale : 1.0;
+    this.slowMoScale = Math.min(activeScale, scale);
+    this.slowMoTimer = Math.max(this.slowMoTimer, duration);
+  }
+
+  private updatePostProcessFx(rawDt: number): void {
+    const maxHp = Math.max(1, this.combat.maxHp);
+    const lowHpRatio = Math.max(0, 1 - this.combat.hp / (maxHp * 0.35));
+    const slowMoRatio =
+      this.slowMoTimer > 0 ? Math.min(1, Math.max(0, (1 - this.slowMoScale) / 0.72)) : 0;
+    this.postProcess.updateCombatFx(rawDt, {
+      lowHpRatio,
+      inZone: this.combat.zoneTimer > 0,
+      chaosActive: this.combat.chaosTimer > 0,
+      burnoutActive: this.combat.burnoutTimer > 0,
+      slowMoRatio,
+      domainTheme: this.domain.activeDomain?.theme ?? null,
+      zaneiActive: this.input.isDown('KeyV'),
+    });
+  }
+
+  private stepSimulation(rawDt: number): void {
+    this.input.updateHoldTimers(rawDt);
+
+    if (this.damageFlashAlpha > 0) {
+      this.damageFlashAlpha = Math.max(0, this.damageFlashAlpha - rawDt * 2.6);
+    }
+    if (this.parryBannerTimer > 0) {
+      this.parryBannerTimer = Math.max(0, this.parryBannerTimer - rawDt);
+      if (this.parryBannerTimer === 0) {
+        this.parryBanner = null;
+      }
+    }
 
     // M key toggles Hub Menu, B key toggles Free Battle Sandbox Drawer, Escape closes overlays
     if (this.input.wasPressed('KeyM') && this.mode === 'hub') {
@@ -693,10 +735,21 @@ export class GameEngine {
     if (!this.menuOpen && !this.missionResult) {
       // Hitstop freeze frame (Black Flash 90ms impact!)
       if (this.combat.hitstopTimer > 0) {
-        this.combat.hitstopTimer = Math.max(0, this.combat.hitstopTimer - dt);
+        this.combat.hitstopTimer = Math.max(0, this.combat.hitstopTimer - rawDt);
+        this.updatePostProcessFx(rawDt);
         this.input.endFrame();
         return;
       }
+
+      let timeScale = 1.0;
+      if (this.slowMoTimer > 0) {
+        this.slowMoTimer = Math.max(0, this.slowMoTimer - rawDt);
+        timeScale = this.slowMoScale;
+        if (this.slowMoTimer === 0) {
+          this.slowMoScale = 1.0;
+        }
+      }
+      const dt = rawDt * timeScale;
 
       this.elapsed += dt;
       this.currentAreaUpdate?.(dt, this.elapsed);
@@ -756,6 +809,32 @@ export class GameEngine {
         onFloatingDamage: (pos: THREE.Vector3, val: number, col: string, label?: string, crit?: boolean) =>
           this.emitFloatingDamage(pos, val, col, label, crit),
         onCutin: (sub: string, title: string, accent: string) => this.emitCutin(sub, title, accent),
+        onCombatEvent: (ev: {
+          kind: 'black_flash' | 'parry' | 'dodge' | 'damage' | 'domain' | 'chaos';
+          label?: string;
+          sublabel?: string;
+          color?: string;
+        }) => {
+          this.postProcess.triggerImpactFlash(ev.kind);
+          if (ev.kind === 'dodge') {
+            this.triggerSlowMo(0.32, 0.24);
+          } else if (ev.kind === 'parry') {
+            this.triggerSlowMo(0.24, 0.28);
+          } else if (ev.kind === 'black_flash') {
+            this.triggerSlowMo(0.28, 0.3);
+          } else if (ev.kind === 'damage') {
+            this.damageFlashAlpha = Math.max(this.damageFlashAlpha, 0.85);
+          }
+          if (ev.label && (ev.kind === 'dodge' || ev.kind === 'parry' || ev.kind === 'black_flash')) {
+            this.parryBanner = {
+              id: this.nextEventId++,
+              label: ev.label,
+              sublabel: ev.sublabel,
+              color: ev.color ?? '#f8fafc',
+            };
+            this.parryBannerTimer = ev.kind === 'parry' ? 1.35 : 1.15;
+          }
+        },
         onPlayerDefeated: () => {
           if (this.mode === 'mission') {
             this.completeMission(false);
@@ -795,6 +874,7 @@ export class GameEngine {
           const target = this.enemies.enemies.find((e) => e.id === targetId && e.alive);
           if (!target) return;
           const res = this.enemies.applyDamage(target, dmg, {}, this.audio, this.vfx, combatCbs.onCutin);
+          this.combat.metrics.recordDamageDealt(res.dealt);
           this.combat.registerHitChain();
           this.emitFloatingDamage(hitPos, res.dealt, color, label);
           this.vfx.spawnSlashArc(target.position, Math.random() * 6, color, 1.8);
@@ -835,6 +915,8 @@ export class GameEngine {
       // Update Domain System & Sure-Hit Effects
       this.domain.update(dt, this.elapsed, this.player.position, this.audio, this.vfx, {
         onClashWin: (domainName) => {
+          this.combat.metrics.recordDomainShattered();
+          this.postProcess.triggerImpactFlash('domain');
           this.emitCutin('領域の押し合い勝利！', `${domainName} が敵領域を粉砕！`, '#38bdf8');
           const boss = this.enemies.getBoss();
           if (boss) boss.stunTimer = Math.max(boss.stunTimer, 4.0);
@@ -855,6 +937,7 @@ export class GameEngine {
                   this.vfx,
                   combatCbs.onCutin,
                 );
+                this.combat.metrics.recordDamageDealt(res.dealt);
                 this.vfx.spawnSlashArc(e.position, Math.random() * Math.PI * 2, '#dc2626', 2.4);
                 this.emitFloatingDamage(
                   e.position.clone().add(new THREE.Vector3(0, 2.1, 0)),
@@ -930,10 +1013,11 @@ export class GameEngine {
       }
     }
 
+    this.updatePostProcessFx(rawDt);
     this.input.endFrame();
 
     // Throttled HUD snapshot push (~15fps to keep React lightweight)
-    this.hudThrottle += dt;
+    this.hudThrottle += rawDt;
     if (this.hudThrottle >= 0.065) {
       this.hudThrottle = 0;
       this.emitHudSnapshot();

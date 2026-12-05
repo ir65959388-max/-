@@ -335,6 +335,56 @@ export class VfxSystem {
   }
 
   /**
+   * Crisp enemy attack windup flash (4-point star glint + converging ring)
+   * signaling dodge / manual Destroy Parry (C) timing windows.
+   */
+  public spawnTelegraphGlint(pos: THREE.Vector3, colorHex = '#ef4444', scale = 1.0): void {
+    const g = new THREE.Group();
+    g.position.copy(pos);
+
+    const starMat = new THREE.SpriteMaterial({
+      map: this.starTex,
+      color: colorHex,
+      transparent: true,
+      opacity: 0.96,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const star = new THREE.Sprite(starMat);
+    star.scale.setScalar(1.35 * scale);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.75 * scale, 0.94 * scale, 24), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+
+    g.add(star, ring);
+    this.scene.add(g);
+
+    const duration = 0.36;
+    this.effects.push({
+      obj: g,
+      life: duration,
+      maxLife: duration,
+      update: (dt, t) => {
+        const sPulse = t < 0.35 ? THREE.MathUtils.lerp(0.4, 1.65 * scale, t / 0.35) : THREE.MathUtils.lerp(1.65 * scale, 0.25 * scale, (t - 0.35) / 0.65);
+        star.scale.setScalar(Math.max(0.05, sPulse));
+        starMat.opacity = (1 - t) * 0.96;
+
+        ring.scale.setScalar(Math.max(0.1, 1.45 - t * 1.15));
+        ring.rotation.z += dt * 7;
+        ringMat.opacity = (1 - t) * 0.85;
+      },
+    });
+  }
+
+  /**
    * Reverse Cursed Technique (反転術式): Rising glowing white/ice-cyan steam wisps + twinkling 4-point star sparkles
    * enveloping the sorcerer's entire body (authentic anime & Minecraft Jujutsu Craft RCT visual).
    */
@@ -2064,6 +2114,28 @@ export class VfxSystem {
     for (let i = this.hazards.length - 1; i >= 0; i--) {
       const h = this.hazards[i];
       h.elapsed += dt;
+      if (!h.triggered) {
+        const ratio = Math.min(1, h.elapsed / Math.max(0.01, h.delay));
+        const rem = Math.max(0, h.delay - h.elapsed);
+        const freq = rem < 0.38 ? 26 : 10;
+        const pulse = 0.94 + Math.sin(h.elapsed * freq) * (rem < 0.38 ? 0.08 : 0.04);
+        if (h.kind === 'meteor' || h.kind === 'volcano' || h.kind === 'world_slash') {
+          h.mesh.scale.setScalar(pulse);
+          const meshObj = h.mesh as THREE.Mesh;
+          const mat = meshObj.material;
+          if (mat && !Array.isArray(mat) && 'opacity' in mat) {
+            const basicMat = mat as THREE.MeshBasicMaterial;
+            if (typeof h.mesh.userData.baseOpacity !== 'number') {
+              h.mesh.userData.baseOpacity = basicMat.opacity;
+            }
+            basicMat.opacity = THREE.MathUtils.clamp(
+              (h.mesh.userData.baseOpacity as number) * (0.72 + ratio * 0.42 + (rem < 0.35 ? 0.22 : 0)),
+              0.2,
+              0.96,
+            );
+          }
+        }
+      }
       if (h.meteorMesh && !h.triggered) {
         const ratio = Math.min(1, h.elapsed / Math.max(0.01, h.delay));
         h.meteorMesh.position.y = THREE.MathUtils.lerp(56, h.position.y + 3.2, ratio * ratio);

@@ -86,3 +86,44 @@ test('PhysicsAABB.findNearbyWallNormal returns outward normal near building wall
   assert.equal(norm.z, 0);
   assert.equal(physics.findNearbyWallNormal(new THREE.Vector3(0, 3, 0), 1.25), null);
 });
+
+test('PhysicsAABB.clipCameraPosition pulls camera forward when blocked by building or bounds', () => {
+  const physics = new PhysicsAABB();
+  physics.reset(100); // halfBound = 47
+  physics.addBox({
+    id: 'pillar',
+    x: 0,
+    z: 6,
+    width: 4,
+    depth: 4,
+    height: 14,
+  });
+
+  // Unobstructed ray returns desired position untouched
+  const clear = physics.clipCameraPosition(
+    new THREE.Vector3(0, 2, 0),
+    new THREE.Vector3(-10, 4, 0),
+    0.5,
+  );
+  assert.equal(clear.x, -10);
+  assert.equal(clear.y, 4);
+  assert.equal(clear.z, 0);
+
+  // Ray through pillar at z=6 (near face z=4, minus padding 0.5 => z=3.5) clips before entering box
+  const blocked = physics.clipCameraPosition(
+    new THREE.Vector3(0, 2, 0),
+    new THREE.Vector3(0, 2, 12),
+    0.5,
+  );
+  assert.ok(blocked.z <= 3.55, `Expected clipped z <= 3.55, got ${blocked.z}`);
+  assert.ok(blocked.z >= 2.0, `Expected clipped z >= 2.0, got ${blocked.z}`);
+
+  // Ray outside arena halfBound clamps within boundary and above ground
+  const clamped = physics.clipCameraPosition(
+    new THREE.Vector3(44, 2, 0),
+    new THREE.Vector3(55, -3, 0),
+    0.5,
+  );
+  assert.ok(clamped.x <= 46.6);
+  assert.ok(clamped.y >= 0.65);
+});

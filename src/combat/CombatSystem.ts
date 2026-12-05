@@ -16,12 +16,29 @@ import type { EnemyAIManager, EnemyInstance } from '../entities/EnemyAI';
 import type { ShikigamiManager } from '../entities/ShikigamiManager';
 import type { VfxSystem } from './VfxSystem';
 import type { DomainSystem } from './DomainSystem';
+import { CombatMetricsTracker } from './CombatMetrics';
 import { SkillExecutor } from './SkillExecutor';
+
+export type CombatFeedbackKind =
+  | 'black_flash'
+  | 'parry'
+  | 'dodge'
+  | 'damage'
+  | 'domain'
+  | 'chaos';
+
+export interface CombatFeedbackEvent {
+  kind: CombatFeedbackKind;
+  label?: string;
+  sublabel?: string;
+  color?: string;
+}
 
 export interface CombatCallbacks {
   onFloatingDamage: (worldPos: THREE.Vector3, value: number, color: string, label?: string, isCritical?: boolean) => void;
   onCutin: (subtitle: string, title: string, accent: string) => void;
   onPlayerDefeated: () => void;
+  onCombatEvent?: (ev: CombatFeedbackEvent) => void;
 }
 
 export class CombatSystem {
@@ -51,6 +68,9 @@ export class CombatSystem {
   public chainCount = 0;
   private chainResetTimer = 0;
   private weaponArtCooldown = 0;
+  private damageInvulnTimer = 0;
+
+  public readonly metrics = new CombatMetricsTracker();
 
   public sandbox: SandboxState = {
     enabled: false,
@@ -65,6 +85,7 @@ export class CombatSystem {
   private comboStep = 0;
   private comboResetTimer = 0;
   private blackFlashWindowTimer = 0;
+  private blackFlashWindowDuration = 0.28;
   private blackFlashTarget: EnemyInstance | null = null;
   private rctAudioTimer = 0;
 
@@ -130,7 +151,10 @@ export class CombatSystem {
       this.chaosTransformTimer = 0;
       this.chaosTransformPulseTimer = 0;
       this.vowRevealActive = false;
+      this.damageInvulnTimer = 0;
+      this.chainCount = 0;
       this.skillCooldowns = [0, 0, 0];
+      this.metrics.reset();
     } else {
       this.hp = Math.min(this.hp, this.maxHp);
       this.ce = Math.min(this.ce, this.maxCe);
@@ -183,9 +207,29 @@ export class CombatSystem {
     return this.blackFlashWindowTimer > 0;
   }
 
+  public getBlackFlashWindowPct(): number {
+    if (this.blackFlashWindowTimer <= 0 || this.blackFlashWindowDuration <= 0) return 0;
+    return Math.min(1, Math.max(0, this.blackFlashWindowTimer / this.blackFlashWindowDuration));
+  }
+
+  public getEquippedToolName(): string {
+    return this.toolSpec.name;
+  }
+
+  public getVowStatuses(missionTime: number): { id: string; name: string; active: boolean }[] {
+    return this.vows.map((v) => {
+      let active = true;
+      if (v.id === 'reveal_hand') active = this.vowRevealActive;
+      else if (v.id === 'overtime') active = missionTime >= 30;
+      else if (v.id === 'last_stand') active = this.isLastStandActive();
+      return { id: v.id, name: v.name, active };
+    });
+  }
+
   public registerHitChain(): void {
     this.chainCount += 1;
     this.chainResetTimer = 3.6;
+    this.metrics.recordChain(this.chainCount);
   }
 
   public canSpendCe(cost: number): boolean {
@@ -262,13 +306,23 @@ export class CombatSystem {
       return;
     }
 
-    // 1. Dodge invulnerability (Just Dodge -> CE recovery!)
+    // 1. Dodge invulnerability (Just Dodge -> CE recovery + slow-mo + VFX!)
     if (player.dodgeInvulnTimer > 0 && !opts.isDomain) {
       if (this.maxCe > 0) {
         this.ce = Math.min(this.maxCe, this.ce + 22);
       }
       this.domainGauge = Math.min(100, this.domainGauge + 6);
+      this.metrics.recordJustDodge();
+      vfx.spawnShockwave(player.position.clone().add(new THREE.Vector3(0, 1.1, 0)), '#38bdf8', 0.4, 3.2, 0.32, true);
+      vfx.spawnSparkBurst(player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 10, '#38bdf8', '#ffffff', 9, 3.0, 0.35);
+      player.triggerFovPunch(5.5, 0.2);
       callbacks.onFloatingDamage(player.position.clone().add(new THREE.Vector3(0, 2.2, 0)), 0, '#38bdf8', 'ジャスト回避 +CE');
+      callbacks.onCombatEvent?.({
+        kind: 'dodge',
+        label: 'JUST DODGE',
+        sublabel: this.maxCe > 0 ? '呪力 +22 · 領域 +6%' : '回避成功 · 領域 +6%',
+        color: '#38bdf8',
+      });
       audio.playDash();
       return;
     }
@@ -282,7 +336,12 @@ export class CombatSystem {
     // 3. Irena Manual Destroy Key (C) Parry — destroys ANY attack, projectile, or Domain sure-hit!
     if (this.charSpec.manualDestroyParry && this.destroyParryActiveTimer > 0) {
       vfx.spawnSpatialCrack(player.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 2.2, '#f5d061');
+      vfx.spawnShockwave(player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), '#f5d061', 0.5, 5.2, 0.35, true);
       audio.playGlassShatter();
+      this.metrics.recordDestroyParry();
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.065);
+      player.triggerCameraShake(0.32);
+      player.triggerFovPunch(-4.5, 0.22);
       if (this.maxCe > 0) this.ce = Math.min(this.maxCe, this.ce + 28);
       this.domainGauge = Math.min(100, this.domainGauge + 14);
       callbacks.onFloatingDamage(
@@ -292,11 +351,18 @@ export class CombatSystem {
         opts.isDomain ? '必中破壊・パリィ！' : '破壊パリィ！',
         true,
       );
+      callbacks.onCombatEvent?.({
+        kind: 'parry',
+        label: opts.isDomain ? '必中術式・破壊' : '破壊パリィ',
+        sublabel: '反撃衝撃波 · 呪力 +28',
+        color: '#f5d061',
+      });
       // Stagger nearby enemies with golden shockwave
       for (const e of enemies.getAllTargets()) {
         if (!e.spec.isDummy && e.position.distanceTo(player.position) < 9.5) {
           e.stunTimer = Math.max(e.stunTimer, 1.4);
-          enemies.applyDamage(e, this.charSpec.baseAtk * 1.1, { breaksShell: true }, audio, vfx, callbacks.onCutin);
+          const pRes = enemies.applyDamage(e, this.charSpec.baseAtk * 1.1, { breaksShell: true }, audio, vfx, callbacks.onCutin);
+          this.metrics.recordDamageDealt(pRes.dealt);
         }
       }
       return;
@@ -313,6 +379,11 @@ export class CombatSystem {
       }
     }
 
+    // Brief invulnerability grace against multi-hit frame stacking (except continuous domain sure-hit ticks)
+    if (!opts.isDomain && this.damageInvulnTimer > 0) {
+      return;
+    }
+
     // 5. Damage reduction modifiers (Simple Domain, Black Rope, Toji Full Arsenal)
     let dmg = rawAmount;
     if (opts.isDomain && domain.simpleDomainActive) {
@@ -326,8 +397,14 @@ export class CombatSystem {
 
     const finalDmg = Math.max(1, Math.round(dmg));
     this.hp = Math.max(0, this.hp - finalDmg);
+    if (!opts.isDomain) {
+      this.damageInvulnTimer = 0.28;
+    }
+    this.metrics.recordDamageTaken(finalDmg);
     player.triggerCameraShake(0.28);
+    player.triggerCameraImpulse((Math.random() - 0.5) * 1.4, -0.6, 0.28);
     audio.playHit(true);
+    callbacks.onCombatEvent?.({ kind: 'damage', color: '#ef4444' });
     callbacks.onFloatingDamage(
       player.position.clone().add(new THREE.Vector3(0, 2.0, 0)),
       finalDmg,
@@ -355,6 +432,7 @@ export class CombatSystem {
     callbacks: CombatCallbacks,
   ): void {
     // Timers
+    if (this.damageInvulnTimer > 0) this.damageInvulnTimer = Math.max(0, this.damageInvulnTimer - dt);
     if (this.zoneTimer > 0) this.zoneTimer = Math.max(0, this.zoneTimer - dt);
     if (this.burnoutTimer > 0) this.burnoutTimer = Math.max(0, this.burnoutTimer - dt);
     if (this.awakeningTimer > 0) this.awakeningTimer = Math.max(0, this.awakeningTimer - dt);
@@ -379,8 +457,13 @@ export class CombatSystem {
         this.chaosTimer = this.charSpec.chaosMode.duration;
         player.chaosVisualActive = true;
         const shattered = domain.shatterEnemyDomain(player.position, audio, vfx);
+        if (shattered) {
+          this.metrics.recordDomainShattered();
+        }
         vfx.spawnChaosTransformFinish(player.position);
         player.triggerCameraShake(0.68);
+        player.triggerFovPunch(7.5, 0.35);
+        callbacks.onCombatEvent?.({ kind: 'chaos', label: '混沌解放', color: '#f5d061' });
         audio.playDomainExpand(false);
         audio.playGlassShatter();
         for (const e of enemies.getAllTargets()) {
@@ -393,6 +476,7 @@ export class CombatSystem {
               vfx,
               callbacks.onCutin,
             );
+            this.metrics.recordDamageDealt(res.dealt);
             callbacks.onFloatingDamage(
               e.position.clone().add(new THREE.Vector3(0, 2.2, 0)),
               res.dealt,
@@ -564,6 +648,7 @@ export class CombatSystem {
                 vfx,
                 callbacks.onCutin,
               );
+              this.metrics.recordDamageDealt(res.dealt);
               this.registerHitChain();
               callbacks.onFloatingDamage(
                 e.position.clone().add(new THREE.Vector3(0, 2, 0)),
@@ -606,10 +691,12 @@ export class CombatSystem {
         this.destroyParryCooldown = 0.65;
         vfx.spawnSpatialCrack(player.position.clone().add(new THREE.Vector3(0, 1.35, 0)), 1.5, '#f5d061');
         audio.playGlassShatter();
+        let shatteredAny = false;
         // Also immediately shatters nearby enemy projectiles and Meteors!
         for (let i = vfx.projectiles.length - 1; i >= 0; i--) {
           const p = vfx.projectiles[i];
           if (p.owner === 'enemy' && p.position.distanceTo(player.position) <= 6.2) {
+            shatteredAny = true;
             vfx.spawnSpatialCrack(p.position, 1.1, '#fde047');
             vfx.removeProjectileById(p.id);
             this.domainGauge = Math.min(100, this.domainGauge + 6);
@@ -619,11 +706,22 @@ export class CombatSystem {
         for (let i = vfx.hazards.length - 1; i >= 0; i--) {
           const h = vfx.hazards[i];
           if (h.owner === 'enemy' && h.kind === 'meteor' && h.position.distanceTo(player.position) <= 12) {
+            shatteredAny = true;
             vfx.spawnSpatialCrack(h.position.clone().add(new THREE.Vector3(0, 4, 0)), 3.5, '#f5d061');
             vfx.removeHazardById(h.id);
             this.domainGauge = Math.min(100, this.domainGauge + 20);
             callbacks.onCutin('手動破壊成功', '極ノ番「隕」を粉砕！', '#f5d061');
           }
+        }
+        if (shatteredAny) {
+          this.metrics.recordDestroyParry();
+          player.triggerFovPunch(-4.0, 0.22);
+          callbacks.onCombatEvent?.({
+            kind: 'parry',
+            label: '弾・術式破壊',
+            sublabel: '手動破壊成功',
+            color: '#f5d061',
+          });
         }
       }
     } else {
@@ -669,7 +767,7 @@ export class CombatSystem {
           this.weaponArtCooldown = 0;
           player.diveAttackActive = false;
           this.spendCe(sk.ceCost);
-          this.skillCooldowns[i] = 0;
+          this.skillCooldowns[i] = sk.cooldown;
           this.domainGauge = Math.min(100, this.domainGauge + 8);
           this.skillExecutor.execute(sk, {
             charSpec: this.charSpec,
@@ -699,6 +797,7 @@ export class CombatSystem {
                 vfx,
                 callbacks.onCutin,
               );
+              this.metrics.recordDamageDealt(res.dealt);
               this.registerHitChain();
               callbacks.onFloatingDamage(
                 e.position.clone().add(new THREE.Vector3(0, 1.9, 0)),
@@ -869,6 +968,7 @@ export class CombatSystem {
             vfx,
             callbacks.onCutin,
           );
+          this.metrics.recordDamageDealt(res.dealt);
           this.registerHitChain();
           if (!player.grounded) {
             player.triggerAirSuspend(0.32);
@@ -904,6 +1004,7 @@ export class CombatSystem {
             vfx,
             callbacks.onCutin,
           );
+          this.metrics.recordDamageDealt(res.dealt);
           this.registerHitChain();
           enemies.launchEnemy(e, 19.5, 0.65);
           callbacks.onFloatingDamage(
@@ -946,6 +1047,7 @@ export class CombatSystem {
               vfx,
               callbacks.onCutin,
             );
+            this.metrics.recordDamageDealt(res.dealt);
             this.registerHitChain();
             if (!player.grounded) {
               player.triggerAirSuspend(0.32);
@@ -991,6 +1093,7 @@ export class CombatSystem {
           vfx,
           callbacks.onCutin,
         );
+        this.metrics.recordDamageDealt(res.dealt);
         this.registerHitChain();
         enemies.launchEnemy(e, 11.5, 0.45);
         callbacks.onFloatingDamage(
@@ -1021,6 +1124,7 @@ export class CombatSystem {
               vfx,
               callbacks.onCutin,
             );
+            this.metrics.recordDamageDealt(r.dealt);
             this.registerHitChain();
             callbacks.onFloatingDamage(
               e.position.clone().add(new THREE.Vector3(0, 2.0, 0)),
@@ -1149,6 +1253,7 @@ export class CombatSystem {
           vfx,
           callbacks.onCutin,
         );
+        this.metrics.recordDamageDealt(res.dealt);
         this.registerHitChain();
         // Stylish air-juggle suspension when fighting airborne!
         if (!player.grounded) {
@@ -1186,6 +1291,7 @@ export class CombatSystem {
               vfx,
               callbacks.onCutin,
             );
+            this.metrics.recordDamageDealt(fRes.dealt);
             this.registerHitChain();
             callbacks.onFloatingDamage(
               targetRef.position.clone().add(new THREE.Vector3(0, 2.2, 0)),
@@ -1206,7 +1312,9 @@ export class CombatSystem {
     // Open Black Flash timing window on 3rd combo hit (0.14s base, 0.28s Yuji, x2 on Last Stand)
     if (step === 2 && hitEnemy) {
       const bfMult = this.isLastStandActive() ? 2.0 : 1.0;
-      this.blackFlashWindowTimer = Math.max(0.28, this.charSpec.blackFlashWindow * 2.1) * bfMult;
+      const winDur = Math.max(0.28, this.charSpec.blackFlashWindow * 2.1) * bfMult;
+      this.blackFlashWindowDuration = winDur;
+      this.blackFlashWindowTimer = winDur;
       this.blackFlashTarget = hitEnemy;
     }
   }
@@ -1230,8 +1338,10 @@ export class CombatSystem {
       vfx,
       callbacks.onCutin,
     );
+    this.metrics.recordDamageDealt(res.dealt);
+    this.metrics.recordBlackFlash();
 
-    // 90ms Hitstop + Black-Crimson Lightning + Camera Shake + Zone State
+    // 90ms Hitstop + Black-Crimson Lightning + Camera Shake + FOV Zoom Punch + Zone State
     this.hitstopTimer = 0.09;
     this.zoneTimer = this.charSpec.zoneDuration;
     if (this.maxCe > 0) this.ce = Math.min(this.maxCe, this.ce + 40);
@@ -1239,7 +1349,14 @@ export class CombatSystem {
 
     vfx.spawnBlackFlash(target.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
     player.triggerCameraShake(0.55);
+    player.triggerFovPunch(-6.5, 0.24);
     audio.playBlackFlash();
+    callbacks.onCombatEvent?.({
+      kind: 'black_flash',
+      label: '黒閃',
+      sublabel: 'BLACK FLASH · ZONE',
+      color: '#ef4444',
+    });
     callbacks.onFloatingDamage(
       target.position.clone().add(new THREE.Vector3(0, 2.4, 0)),
       res.dealt,
@@ -1261,6 +1378,13 @@ export class CombatSystem {
 
     // Case A: Domain User (Megumi / Gojo / Sukuna)
     if (this.charSpec.domain) {
+      this.metrics.recordDomainExpanded();
+      player.triggerFovPunch(8.5, 0.35);
+      callbacks.onCombatEvent?.({
+        kind: 'domain',
+        label: this.charSpec.domain.name,
+        color: this.charSpec.accentColor,
+      });
       const outcome = domain.activatePlayerDomain(
         this.charSpec.domain,
         player.position,
@@ -1283,6 +1407,7 @@ export class CombatSystem {
       player.chaosTransformProgress = 0.01;
       vfx.spawnChaosTransformPulse(player.position, 0.05);
       player.triggerCameraShake(0.24);
+      player.triggerFovPunch(-4.0, 0.45);
       audio.playChaosTransformStart();
       callbacks.onCutin('創壊極限・顕現開始', '混沌（カオス）変身', '#f5d061');
       return;
@@ -1292,6 +1417,12 @@ export class CombatSystem {
     if (this.charSpec.awakening) {
       this.awakeningTimer = this.charSpec.awakening.duration;
       vfx.spawnBlackFlash(player.position.clone().add(new THREE.Vector3(0, 1.4, 0)));
+      player.triggerFovPunch(7.0, 0.3);
+      callbacks.onCombatEvent?.({
+        kind: 'domain',
+        label: this.charSpec.awakening.name,
+        color: this.charSpec.accentColor,
+      });
       audio.playDomainExpand(false);
       callbacks.onCutin('切り札発動', this.charSpec.awakening.name, this.charSpec.accentColor);
     }
@@ -1331,6 +1462,7 @@ export class CombatSystem {
               vfx,
               callbacks.onCutin,
             );
+            this.metrics.recordDamageDealt(res.dealt);
             this.registerHitChain();
             callbacks.onFloatingDamage(eCenter.add(new THREE.Vector3(0, 0.7, 0)), res.dealt, p.color, p.label);
             audio.playHit(false);
@@ -1377,6 +1509,7 @@ export class CombatSystem {
                 e.position.lerp(h.position.clone().setY(e.position.y), 0.25);
               }
               const res = enemies.applyDamage(e, h.damage, {}, audio, vfx, callbacks.onCutin);
+              this.metrics.recordDamageDealt(res.dealt);
               callbacks.onFloatingDamage(e.position.clone().add(new THREE.Vector3(0, 2, 0)), res.dealt, '#38bdf8', '蒼');
             }
           }

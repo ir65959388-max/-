@@ -7,7 +7,9 @@ import {
   getMissionById,
   type AreaSpec,
   type CharacterSpec,
+  type CompassBlip,
   type CutinEvent,
+  type EnemyScreenMarker,
   type FloatingDamageEvent,
   type HudSnapshot,
   type IrenaWeaponForm,
@@ -44,6 +46,8 @@ export interface EngineListeners {
 }
 
 const _projVec = new THREE.Vector3();
+const _markerVec = new THREE.Vector3();
+const _camForward = new THREE.Vector3();
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -590,6 +594,16 @@ export class GameEngine {
   private completeMission(victory: boolean): void {
     if (this.missionResult || !this.activeMission) return;
 
+    this.slowMoTimer = 0;
+    this.slowMoScale = 1.0;
+
+    const metrics = this.combat.metrics.getSnapshot();
+    const evalRank = this.combat.metrics.evaluateRank(
+      victory,
+      this.missionTimer,
+      this.combat.getMissionTimeLimit(),
+    );
+
     if (victory) {
       if (this.combat.sandbox.enabled) {
         this.missionResult = {
@@ -598,6 +612,9 @@ export class GameEngine {
           rewardCrystals: 0,
           rewardXp: 0,
           elapsedSec: this.missionTimer,
+          rank: evalRank.rank,
+          rankComment: evalRank.comment,
+          metrics,
         };
         this.audio.playRctBurst();
         this.emitCutin('フリーバトル完了', this.activeMission.title, '#f5d061');
@@ -620,6 +637,9 @@ export class GameEngine {
           droppedToolName: rec.droppedToolName,
           promotedGrade: rec.promotedGrade,
           elapsedSec: this.missionTimer,
+          rank: evalRank.rank,
+          rankComment: evalRank.comment,
+          metrics,
         };
         this.audio.playRctBurst();
         this.emitCutin('任務完了・祓除成功', this.activeMission.title, '#22c55e');
@@ -632,6 +652,9 @@ export class GameEngine {
         rewardCrystals: 0,
         rewardXp: 0,
         elapsedSec: this.missionTimer,
+        rank: evalRank.rank,
+        rankComment: evalRank.comment,
+        metrics,
       };
       this.emitCutin('任務失敗', '呪術高専へ緊急撤退', '#ef4444');
     }
@@ -1045,6 +1068,109 @@ export class GameEngine {
       }
     }
 
+    this.camera.getWorldDirection(_camForward);
+    let fx = _camForward.x;
+    let fz = _camForward.z;
+    const horizLen = Math.hypot(fx, fz);
+    if (horizLen < 1e-4) {
+      fx = 0;
+      fz = -1;
+    } else {
+      fx /= horizLen;
+      fz /= horizLen;
+    }
+    const rx = -fz;
+    const rz = fx;
+    const camYawDeg = ((THREE.MathUtils.radToDeg(Math.atan2(fx, -fz)) % 360) + 360) % 360;
+    const bearingAngleDeg = (tx: number, tz: number): number => {
+      const dx = tx - this.player.position.x;
+      const dz = tz - this.player.position.z;
+      const fwdDot = dx * fx + dz * fz;
+      const rightDot = dx * rx + dz * rz;
+      return THREE.MathUtils.radToDeg(Math.atan2(rightDot, fwdDot));
+    };
+
+    const combatEnemies = this.enemies.getAliveCombatEnemies();
+    const markerCandidates = combatEnemies
+      .filter((e) => !e.spec.isBoss && e.position.distanceToSquared(this.player.position) <= 48 * 48)
+      .map((e) => ({ e, distSq: e.position.distanceToSquared(this.player.position) }))
+      .sort((a, b) => a.distSq - b.distSq)
+      .slice(0, 8);
+
+    const enemyMarkers: EnemyScreenMarker[] = [];
+    for (const { e, distSq } of markerCandidates) {
+      _markerVec.copy(e.position);
+      _markerVec.y += 2.15 * e.spec.scale;
+      _markerVec.project(this.camera);
+      if (_markerVec.z < 1) {
+        const sx = (_markerVec.x * 0.5 + 0.5) * 100;
+        const sy = (-_markerVec.y * 0.5 + 0.5) * 100;
+        if (sx >= 4 && sx <= 96 && sy >= 4 && sy <= 96) {
+          enemyMarkers.push({
+            id: e.id,
+            name: e.displayName,
+            hp: Math.round(e.hp),
+            maxHp: e.maxHp,
+            x: sx,
+            y: sy,
+            stunned: e.stunTimer > 0,
+            telegraphing: e.telegraphTimer > 0 || e.windupFlashTimer > 0,
+            isLocked: locked?.id === e.id,
+            distance: Math.round(Math.sqrt(distSq)),
+          });
+        }
+      }
+    }
+
+    const zaneiActive = this.input.isDown('KeyV');
+    const compassTargets: CompassBlip[] = [];
+    if (boss) {
+      compassTargets.push({
+        id: `boss_${boss.id}`,
+        kind: 'boss',
+        label: boss.displayName,
+        angleDeg: bearingAngleDeg(boss.position.x, boss.position.z),
+        distance: Math.round(boss.position.distanceTo(this.player.position)),
+      });
+    }
+    const nearestCompassEnemies = combatEnemies
+      .filter((e) => !e.spec.isBoss)
+      .map((e) => ({ e, distSq: e.position.distanceToSquared(this.player.position) }))
+      .sort((a, b) => a.distSq - b.distSq)
+      .slice(0, 6);
+    for (const { e, distSq } of nearestCompassEnemies) {
+      compassTargets.push({
+        id: `enemy_${e.id}`,
+        kind: 'enemy',
+        label: e.displayName,
+        angleDeg: bearingAngleDeg(e.position.x, e.position.z),
+        distance: Math.round(Math.sqrt(distSq)),
+      });
+    }
+    if (this.mode === 'hub') {
+      for (let i = 0; i < this.hubStations.length; i++) {
+        const st = this.hubStations[i];
+        compassTargets.push({
+          id: `hub_${i}`,
+          kind: 'hub',
+          label: st.label,
+          angleDeg: bearingAngleDeg(st.position.x, st.position.z),
+          distance: Math.round(st.position.distanceTo(this.player.position)),
+        });
+      }
+    } else if (this.mode === 'mission' && zaneiActive) {
+      const zTarget = boss ?? nearestCompassEnemies[0]?.e ?? null;
+      if (zTarget) {
+        compassTargets.push({
+          id: `zanei_${zTarget.id}`,
+          kind: 'zanei',
+          label: '残穢',
+          angleDeg: bearingAngleDeg(zTarget.position.x, zTarget.position.z),
+          distance: Math.round(zTarget.position.distanceTo(this.player.position)),
+        });
+      }
+    }
+
     let hubInteractHint: string | null = null;
     if (this.mode === 'hub') {
       for (const st of this.hubStations) {
@@ -1110,9 +1236,12 @@ export class GameEngine {
       rctActive: this.combat.rctActive,
       rctDisabledByVow: this.combat.isRctDisabledByVow(),
       blackFlashReady: this.combat.getBlackFlashReady(),
+      blackFlashWindowPct: Number(this.combat.getBlackFlashWindowPct().toFixed(2)),
       vowRevealAvailable: save.equippedVowIds.includes('reveal_hand') && !this.combat.vowRevealActive,
       vowRevealActive: this.combat.vowRevealActive,
       overtimeState: this.combat.getOvertimeState(this.missionTimer),
+      equippedToolName: this.combat.getEquippedToolName(),
+      activeVows: this.combat.getVowStatuses(this.missionTimer),
       skills: activeSkills.map((sk, idx) => ({
         slot: sk.slot,
         key: keys[idx],
@@ -1154,11 +1283,17 @@ export class GameEngine {
       clash: this.domain.clash ? { ...this.domain.clash } : null,
       missionTimer: Math.floor(this.missionTimer),
       missionTimeLimit: this.combat.getMissionTimeLimit(),
-      remainingEnemies: this.enemies.getAliveCombatEnemies().length,
+      remainingEnemies: combatEnemies.length,
       lockedTargetName: locked ? locked.displayName : null,
       lockedTargetScreen: lockedScreen,
+      enemyMarkers,
+      compassTargets,
+      parryBanner: this.parryBanner,
+      damageFlashAlpha: Number(this.damageFlashAlpha.toFixed(2)),
+      camYawDeg: Math.round(camYawDeg),
+      postProcessActive: this.postProcess.isEnabled(),
       pointerLocked: this.input.pointerLocked,
-      zaneiActive: this.input.isDown('KeyV'),
+      zaneiActive,
       tobariProgress: this.tobariProgress,
       hubInteractHint,
       missionResult: this.missionResult,

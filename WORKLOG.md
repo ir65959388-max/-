@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-05 16:55 | 作業者: Antigravity (Claude Sonnet + Gemini Hydrogen Swarm)
+- **作業内容**: Phase 4→1→2→3 総合改修（Wave 1〜5）を完遂。① **案4（構造分割・ビルド最適化）**: `CharacterModels.ts` (`entities/models/*`)・`StageArchitecture.ts` (`world/architecture/*`)・`VfxSystem.ts` (`combat/vfx/*`) を役割別モジュールへ分割し、`vite.config.ts` へ Rolldown チャンク分割（`three` / `ui-vendor`）と `save_manager.test.ts` / `vfx_and_domain.test.ts` を追加 ② **案1（全6キャラ戦闘個性・CD調整）**: 虎杖（逕庭拳遅延2段・黒閃連鎖 `getBlackFlashStreak`）・伏黒（式神連携 `hasActiveDivineDog`）・五条（無下限押し返し/蒼赫）・宿儺（斬撃・竈）・甚爾（パルクールブースト `isParkourBoostActive`）・いれーなを深掘りし、`characters.json` の全21スキルCD・コストを調整＋`CombatSystem.clampCooldowns()` を実装 ③ **案2（エンドコンテンツ・DPS計測）**: `SaveManager` へ任務別最高ランク・最速タイム記録（`MissionRecord`）を追加、`missions.json` を全9任務（`m8` 連戦・`m9` 特級ボスラッシュ `MissionWaveSpec` / `WaveStatusHud`）へ拡張し、`DpsTracker.ts` と `GameEngine.resetDummyDps()` / `spawnBossRushPresetSandbox()` を実装 ④ **案3（環境演出・品質設定）**: `EnvironmentFx.ts`（エリア別天候パーティクル）・`ImpactDecals.ts`（大技着弾クレーター痕）・品質プリセット（`GraphicsQuality`: high/medium/low、PostProcess ON/OFF）を追加 ⑤ **Wave 5（ドキュメント・PR）**: `PROJECT_MEMORY.md` / `GEMINI.md` / `WORKLOG.md` を最新化し、`feat/tobariv2-arch-combat-endgame-env` を push して PR を作成
+- **変更ファイル**: `src/entities/models/*`, `src/world/architecture/*`, `src/combat/vfx/*`, `src/world/EnvironmentFx.ts`, `src/combat/DpsTracker.ts`, `src/combat/CombatSystem.ts`, `src/combat/SkillExecutor.ts`, `src/entities/PlayerController.ts`, `src/entities/ShikigamiManager.ts`, `src/core/SaveManager.ts`, `src/core/GameEngine.ts`, `src/world/PostProcessPipeline.ts`, `src/data/types.ts`, `src/data/characters.json`, `src/data/missions.json`, `src/ui/HubMenuModal.tsx`, `src/ui/HudOverlay.tsx`, `src/ui/FreeBattleDrawer.tsx`, `src/App.tsx`, `vite.config.ts`, `tests/save_manager.test.ts`, `tests/vfx_and_domain.test.ts`, `tests/combat_and_data.test.ts`, `docs/PROJECT_MEMORY.md`, `GEMINI.md`, `WORKLOG.md`
+- **検証**: `npm test`（43/43件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（`any`/`@ts-ignore`/`TODO` 等 0件）、`npm run build`（Vite/Rolldown チャンク分割ビルド成功）を確認（※`GEMINI.md` に従いブラウザテストは未実施）
+
 ### 2026-12-05 16:21 | 作業者: Antigravity
 - **作業内容**: `/compact` および他チャット／AI Studio との引き継ぎ時に仕様・関数シグネチャ・設計契約の忘却を防ぐため、プロジェクト継続記憶＆API索引ドキュメント `docs/PROJECT_MEMORY.md` を新規作成し、`GEMINI.md` に参照導線と最新ディレクトリ構成を追記
 - **変更ファイル**: `docs/PROJECT_MEMORY.md`, `GEMINI.md`, `WORKLOG.md`

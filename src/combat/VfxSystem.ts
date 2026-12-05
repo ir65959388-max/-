@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { removeAndDispose } from '../core/ResourceDisposal';
 import type { PhysicsAABB } from '../world/PhysicsAABB';
 
 interface TransientEffect {
@@ -329,6 +330,56 @@ export class VfxSystem {
         const pop = t < 0.18 ? THREE.MathUtils.lerp(0.25, 1.05, t / 0.18) : 1.0 + (t - 0.18) * 0.18;
         g.scale.setScalar(pop);
         mat.opacity = t > 0.55 ? (1 - (t - 0.55) / 0.45) * 0.92 : 0.92;
+      },
+    });
+  }
+
+  /**
+   * Crisp enemy attack windup flash (4-point star glint + converging ring)
+   * signaling dodge / manual Destroy Parry (C) timing windows.
+   */
+  public spawnTelegraphGlint(pos: THREE.Vector3, colorHex = '#ef4444', scale = 1.0): void {
+    const g = new THREE.Group();
+    g.position.copy(pos);
+
+    const starMat = new THREE.SpriteMaterial({
+      map: this.starTex,
+      color: colorHex,
+      transparent: true,
+      opacity: 0.96,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const star = new THREE.Sprite(starMat);
+    star.scale.setScalar(1.35 * scale);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.75 * scale, 0.94 * scale, 24), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+
+    g.add(star, ring);
+    this.scene.add(g);
+
+    const duration = 0.36;
+    this.effects.push({
+      obj: g,
+      life: duration,
+      maxLife: duration,
+      update: (dt, t) => {
+        const sPulse = t < 0.35 ? THREE.MathUtils.lerp(0.4, 1.65 * scale, t / 0.35) : THREE.MathUtils.lerp(1.65 * scale, 0.25 * scale, (t - 0.35) / 0.65);
+        star.scale.setScalar(Math.max(0.05, sPulse));
+        starMat.opacity = (1 - t) * 0.96;
+
+        ring.scale.setScalar(Math.max(0.1, 1.45 - t * 1.15));
+        ring.rotation.z += dt * 7;
+        ringMat.opacity = (1 - t) * 0.85;
       },
     });
   }
@@ -1966,7 +2017,7 @@ export class VfxSystem {
   }
 
   private disposeCreatedObject(obj: CreatedObjectEntity): void {
-    this.scene.remove(obj.mesh);
+    removeAndDispose(this.scene, obj.mesh);
     if (obj.aabbId) {
       this.physics.removeBoxById(obj.aabbId);
     }
@@ -2004,7 +2055,7 @@ export class VfxSystem {
       const ef = this.effects[i];
       ef.life -= dt;
       if (ef.life <= 0) {
-        this.scene.remove(ef.obj);
+        removeAndDispose(this.scene, ef.obj);
         this.effects.splice(i, 1);
       } else {
         const t = 1 - ef.life / ef.maxLife;
@@ -2041,7 +2092,7 @@ export class VfxSystem {
 
       if (p.life <= 0 || p.position.y < -2) {
         p.onExpire?.(p.position);
-        this.scene.remove(p.mesh);
+        removeAndDispose(this.scene, p.mesh);
         this.projectiles.splice(i, 1);
       }
     }
@@ -2063,6 +2114,28 @@ export class VfxSystem {
     for (let i = this.hazards.length - 1; i >= 0; i--) {
       const h = this.hazards[i];
       h.elapsed += dt;
+      if (!h.triggered) {
+        const ratio = Math.min(1, h.elapsed / Math.max(0.01, h.delay));
+        const rem = Math.max(0, h.delay - h.elapsed);
+        const freq = rem < 0.38 ? 26 : 10;
+        const pulse = 0.94 + Math.sin(h.elapsed * freq) * (rem < 0.38 ? 0.08 : 0.04);
+        if (h.kind === 'meteor' || h.kind === 'volcano' || h.kind === 'world_slash') {
+          h.mesh.scale.setScalar(pulse);
+          const meshObj = h.mesh as THREE.Mesh;
+          const mat = meshObj.material;
+          if (mat && !Array.isArray(mat) && 'opacity' in mat) {
+            const basicMat = mat as THREE.MeshBasicMaterial;
+            if (typeof h.mesh.userData.baseOpacity !== 'number') {
+              h.mesh.userData.baseOpacity = basicMat.opacity;
+            }
+            basicMat.opacity = THREE.MathUtils.clamp(
+              (h.mesh.userData.baseOpacity as number) * (0.72 + ratio * 0.42 + (rem < 0.35 ? 0.22 : 0)),
+              0.2,
+              0.96,
+            );
+          }
+        }
+      }
       if (h.meteorMesh && !h.triggered) {
         const ratio = Math.min(1, h.elapsed / Math.max(0.01, h.delay));
         h.meteorMesh.position.y = THREE.MathUtils.lerp(56, h.position.y + 3.2, ratio * ratio);
@@ -2070,8 +2143,8 @@ export class VfxSystem {
         h.meteorMesh.rotation.z += dt * 1.5;
       }
       if (h.elapsed >= h.delay + h.duration) {
-        this.scene.remove(h.mesh);
-        if (h.meteorMesh) this.scene.remove(h.meteorMesh);
+        removeAndDispose(this.scene, h.mesh);
+        if (h.meteorMesh) removeAndDispose(this.scene, h.meteorMesh);
         this.hazards.splice(i, 1);
       }
     }
@@ -2080,7 +2153,7 @@ export class VfxSystem {
   public removeProjectileById(id: number): void {
     const idx = this.projectiles.findIndex((p) => p.id === id);
     if (idx >= 0) {
-      this.scene.remove(this.projectiles[idx].mesh);
+      removeAndDispose(this.scene, this.projectiles[idx].mesh);
       this.projectiles.splice(idx, 1);
     }
   }
@@ -2088,25 +2161,31 @@ export class VfxSystem {
   public removeHazardById(id: number): void {
     const idx = this.hazards.findIndex((h) => h.id === id);
     if (idx >= 0) {
-      this.scene.remove(this.hazards[idx].mesh);
+      removeAndDispose(this.scene, this.hazards[idx].mesh);
       if (this.hazards[idx].meteorMesh) {
-        this.scene.remove(this.hazards[idx].meteorMesh!);
+        removeAndDispose(this.scene, this.hazards[idx].meteorMesh);
       }
       this.hazards.splice(idx, 1);
     }
   }
 
   public clearAll(): void {
-    for (const e of this.effects) this.scene.remove(e.obj);
-    for (const p of this.projectiles) this.scene.remove(p.mesh);
+    for (const e of this.effects) removeAndDispose(this.scene, e.obj);
+    for (const p of this.projectiles) removeAndDispose(this.scene, p.mesh);
     for (const c of this.createdObjects) this.disposeCreatedObject(c);
     for (const h of this.hazards) {
-      this.scene.remove(h.mesh);
-      if (h.meteorMesh) this.scene.remove(h.meteorMesh);
+      removeAndDispose(this.scene, h.mesh);
+      if (h.meteorMesh) removeAndDispose(this.scene, h.meteorMesh);
     }
     this.effects = [];
     this.projectiles = [];
     this.createdObjects = [];
     this.hazards = [];
+  }
+
+  public dispose(): void {
+    this.clearAll();
+    this.starTex.dispose();
+    this.mistTex.dispose();
   }
 }

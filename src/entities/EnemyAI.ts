@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getEnemyById, type EnemySpec } from '../data';
 import type { PhysicsAABB } from '../world/PhysicsAABB';
 import type { AudioSynth } from '../core/AudioSynth';
+import { removeAndDispose } from '../core/ResourceDisposal';
 import type { VfxSystem } from '../combat/VfxSystem';
 import type { DomainSystem } from '../combat/DomainSystem';
 import { buildEnemyModel, type EnemyVisualRig } from './CharacterModels';
@@ -23,9 +24,98 @@ export interface EnemyInstance {
   shellIntact: boolean;
   phase2: boolean;
   hitFlashTimer: number;
+  windupFlashTimer: number;
+  lastAttack: string | null;
   telegraphWarning: string | null;
   telegraphTimer: number;
   airJuggleTimer: number;
+}
+
+const HEAVY_ULTIMATES = new Set([
+  'maximum_meteor',
+  'boss_fuga',
+  'world_cutting_slash',
+  'flower_field_debuff',
+  'summon_transfigured',
+]);
+
+const MELEE_ATTACKS = new Set([
+  'melee_swipe',
+  'heavy_slam',
+  'wooden_slam',
+  'boss_cleave',
+  'morph_blade_hammer',
+  'lunge_strike',
+  'high_speed_rush',
+]);
+
+const RANGED_ATTACKS = new Set([
+  'curse_bolt',
+  'curse_beam',
+  'pure_ce_beam',
+  'omni_ce_orbs',
+  'ember_insects',
+  'volcano_eruption',
+  'cursed_roots',
+  'boss_dismantle',
+  'dual_dismantle',
+  'mahito_clone',
+]);
+
+const PHASE2_SIGNATURE_MOVES = new Set([
+  'maximum_meteor',
+  'boss_fuga',
+  'world_cutting_slash',
+  'volcano_eruption',
+  'cursed_roots',
+  'mahito_clone',
+  'dual_dismantle',
+]);
+
+export function selectEnemyAttack(
+  spec: Pick<EnemySpec, 'attacks' | 'isBoss'>,
+  dist: number,
+  phase2: boolean,
+  lastAttack: string | null,
+  rand: () => number = Math.random,
+): string | null {
+  const { attacks } = spec;
+  if (attacks.length === 0) return null;
+  if (attacks.length === 1) return attacks[0];
+
+  const weights = attacks.map((atk) => {
+    if (atk === lastAttack) {
+      return HEAVY_ULTIMATES.has(atk) ? 0 : 0.2;
+    }
+    let w = 1.0;
+    if (dist <= 8.5 && MELEE_ATTACKS.has(atk)) {
+      w *= 2.0;
+    } else if (dist > 11) {
+      if (RANGED_ATTACKS.has(atk)) {
+        w *= 2.0;
+      } else if (MELEE_ATTACKS.has(atk)) {
+        w *= 0.45;
+      }
+    }
+    if (phase2 && (spec.isBoss || PHASE2_SIGNATURE_MOVES.has(atk)) && PHASE2_SIGNATURE_MOVES.has(atk)) {
+      w *= 1.45;
+    }
+    return w;
+  });
+
+  const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+  if (totalWeight <= 0) {
+    return attacks.find((atk) => atk !== lastAttack) ?? attacks[0];
+  }
+
+  let threshold = Math.min(0.999999, Math.max(0, rand())) * totalWeight;
+  for (let i = 0; i < attacks.length; i++) {
+    threshold -= weights[i];
+    if (threshold <= 0) {
+      return attacks[i];
+    }
+  }
+  return attacks[attacks.length - 1];
 }
 
 export class EnemyAIManager {
@@ -71,6 +161,8 @@ export class EnemyAIManager {
       shellIntact: Boolean(spec.hasHardShell),
       phase2: false,
       hitFlashTimer: 0,
+      windupFlashTimer: 0,
+      lastAttack: null,
       telegraphWarning: null,
       telegraphTimer: 0,
       airJuggleTimer: 0,
@@ -98,7 +190,7 @@ export class EnemyAIManager {
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (!e.spec.isDummy) {
-        this.scene.remove(e.rig.root);
+        removeAndDispose(this.scene, e.rig.root);
         this.enemies.splice(i, 1);
       }
     }
@@ -203,7 +295,7 @@ export class EnemyAIManager {
         0.65,
       );
       audio.playExplosion(enemy.spec.isBoss ? 1.25 : 0.7);
-      this.scene.remove(enemy.rig.root);
+      removeAndDispose(this.scene, enemy.rig.root);
       return { dealt, killed: true, brokeShell };
     }
 
@@ -250,6 +342,10 @@ export class EnemyAIManager {
       if (e.telegraphTimer > 0) {
         e.telegraphTimer = Math.max(0, e.telegraphTimer - dt);
         if (e.telegraphTimer <= 0) e.telegraphWarning = null;
+      }
+
+      if (e.windupFlashTimer > 0) {
+        e.windupFlashTimer = Math.max(0, e.windupFlashTimer - dt);
       }
 
       if (e.airJuggleTimer > 0) {
@@ -390,8 +486,11 @@ export class EnemyAIManager {
       // Attack Execution
       e.attackCooldown -= dt * aggroMultiplier * (e.phase2 ? 1.3 : 1.0);
       if (e.attackCooldown <= 0 && horizDist < 52 && e.spec.attacks.length > 0) {
-        const atk = e.spec.attacks[Math.floor(Math.random() * e.spec.attacks.length)];
-        this.executeEnemyAttack(e, atk, targetPos, horizDist, vfx, audio, callbacks);
+        const atk = selectEnemyAttack(e.spec, horizDist, e.phase2, e.lastAttack);
+        if (atk) {
+          e.lastAttack = atk;
+          this.executeEnemyAttack(e, atk, targetPos, horizDist, vfx, audio, callbacks);
+        }
       }
     }
   }
@@ -459,6 +558,8 @@ export class EnemyAIManager {
       case 'lunge_strike':
       case 'high_speed_rush': {
         e.attackCooldown = 2.4;
+        e.windupFlashTimer = 0.65;
+        vfx.spawnTelegraphGlint(origin, e.spec.accentColor, 1.0);
         e.velocity.x = dir.x * 26;
         e.velocity.z = dir.z * 26;
         vfx.spawnShockwave(e.position, e.spec.accentColor, 0.5, 4.2, 0.35);
@@ -472,6 +573,10 @@ export class EnemyAIManager {
       case 'curse_beam':
       case 'pure_ce_beam': {
         e.attackCooldown = 2.6;
+        if (atk !== 'curse_bolt') {
+          e.windupFlashTimer = 0.65;
+          vfx.spawnTelegraphGlint(origin, e.spec.accentColor, 1.15);
+        }
         vfx.spawnBeam(origin, dir, 30, 0.75, '#ffffff', e.spec.accentColor, 0.45);
         fireOrb(30, 0.85, baseAtk * 1.25, e.spec.accentColor, '純粋呪力砲', dir);
         audio.playSkillCast(0.8);
@@ -480,8 +585,10 @@ export class EnemyAIManager {
 
       case 'omni_ce_orbs': {
         e.attackCooldown = 3.1;
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * Math.PI * 2;
+        const orbCount = e.phase2 ? 10 : 8;
+        const phaseOffset = e.phase2 ? 0.31 : 0;
+        for (let i = 0; i < orbCount; i++) {
+          const a = (i / orbCount) * Math.PI * 2 + phaseOffset;
           const d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
           fireOrb(17, 0.55, baseAtk * 0.9, '#f97316', '全方位呪力弾', d);
         }
@@ -501,6 +608,8 @@ export class EnemyAIManager {
 
       case 'volcano_eruption': {
         e.attackCooldown = 3.4;
+        e.windupFlashTimer = 0.75;
+        vfx.spawnTelegraphGlint(origin, '#ff5500', 1.2);
         e.telegraphWarning = '足元予兆：火山噴火！';
         e.telegraphTimer = 1.2;
         const ring = new THREE.Mesh(
@@ -519,12 +628,37 @@ export class EnemyAIManager {
           damage: baseAtk * 1.35,
           owner: 'enemy',
         });
+
+        if (e.phase2) {
+          const fwdXZ = new THREE.Vector3(dir.x, 0, dir.z);
+          if (fwdXZ.lengthSq() > 0.001) fwdXZ.normalize();
+          else fwdXZ.set(0, 0, 1);
+          const secPos = targetPos.clone().addScaledVector(fwdXZ, 4.2);
+          const ring2 = new THREE.Mesh(
+            new THREE.RingGeometry(0.35, 3.6, 20),
+            new THREE.MeshBasicMaterial({ color: '#fb923c', side: THREE.DoubleSide, transparent: true, opacity: 0.7 }),
+          );
+          ring2.rotation.x = -Math.PI / 2;
+          ring2.position.set(secPos.x, targetPos.y + 0.09, secPos.z);
+          vfx.spawnHazard({
+            kind: 'volcano',
+            mesh: ring2,
+            position: new THREE.Vector3(secPos.x, targetPos.y, secPos.z),
+            radius: 3.8,
+            delay: 1.38,
+            duration: 0.4,
+            damage: baseAtk * 1.2,
+            owner: 'enemy',
+          });
+        }
         audio.playWarning();
         break;
       }
 
       case 'maximum_meteor': {
         e.attackCooldown = 5.4;
+        e.windupFlashTimer = 1.1;
+        vfx.spawnTelegraphGlint(origin, '#ff5500', 1.6);
         e.telegraphWarning = '極ノ番「隕」落下中！屋上退避または破壊キー(C)';
         e.telegraphTimer = 2.4;
         callbacks.onCutin('特級呪霊・漏瑚 大技', '極ノ番「隕」', '#ff5500');
@@ -561,24 +695,31 @@ export class EnemyAIManager {
 
       case 'cursed_roots': {
         e.attackCooldown = 3.0;
-        for (let i = 1; i <= 5; i++) {
-          const p = e.position.clone().addScaledVector(dir, i * 3.8);
-          p.y = targetPos.y;
-          const spike = new THREE.Mesh(
-            new THREE.ConeGeometry(0.85, 4.2, 5),
-            new THREE.MeshStandardMaterial({ color: '#422c1d', roughness: 0.9 }),
-          );
-          spike.position.set(p.x, p.y + 1.8, p.z);
-          vfx.spawnHazard({
-            kind: 'roots',
-            mesh: spike,
-            position: p,
-            radius: 2.3,
-            delay: 0.35 + i * 0.12,
-            duration: 0.55,
-            damage: baseAtk * 1.05,
-            owner: 'enemy',
-          });
+        e.windupFlashTimer = 0.65;
+        vfx.spawnTelegraphGlint(origin, '#22c55e', 1.15);
+        const fanAngles = e.phase2 ? [-0.28, 0, 0.28] : [0];
+        const spikeSteps = e.phase2 ? 4 : 5;
+        for (const angle of fanAngles) {
+          const rootDir = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+          for (let i = 1; i <= spikeSteps; i++) {
+            const p = e.position.clone().addScaledVector(rootDir, i * 3.8);
+            p.y = targetPos.y;
+            const spike = new THREE.Mesh(
+              new THREE.ConeGeometry(0.85, 4.2, 5),
+              new THREE.MeshStandardMaterial({ color: '#422c1d', roughness: 0.9 }),
+            );
+            spike.position.set(p.x, p.y + 1.8, p.z);
+            vfx.spawnHazard({
+              kind: 'roots',
+              mesh: spike,
+              position: p,
+              radius: 2.3,
+              delay: 0.35 + i * 0.12,
+              duration: 0.55,
+              damage: baseAtk * 1.05,
+              owner: 'enemy',
+            });
+          }
         }
         audio.playSkillCast(0.75);
         break;
@@ -615,6 +756,8 @@ export class EnemyAIManager {
 
       case 'morph_blade_hammer': {
         e.attackCooldown = 2.2;
+        e.windupFlashTimer = 0.65;
+        vfx.spawnTelegraphGlint(origin, '#38bdf8', 1.1);
         vfx.spawnSlashArc(e.position, e.rig.root.rotation.y, '#38bdf8', 3.4);
         if (dist < 6.8) {
           callbacks.onEnemyMeleeHit(baseAtk * 1.25, '変形刃撃', true);
@@ -640,10 +783,19 @@ export class EnemyAIManager {
 
       case 'mahito_clone': {
         e.attackCooldown = 3.2;
-        // Rapid side teleport dash + twin slash projectiles
+        const prevPos = e.position.clone();
+        vfx.spawnShockwave(prevPos, '#38bdf8', 0.4, 3.0, 0.35);
+        // Rapid side teleport dash + slash projectiles (twin angled spread in Phase 2)
         const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar((Math.random() > 0.5 ? 1 : -1) * 6.5);
         e.position.add(side);
-        fireOrb(24, 0.6, baseAtk * 0.9, '#38bdf8', '分身斬撃', dir);
+        if (e.phase2) {
+          for (const spread of [-0.16, 0.16]) {
+            const cloneDir = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), spread);
+            fireOrb(25, 0.62, baseAtk * 0.88, '#38bdf8', '分身連斬', cloneDir);
+          }
+        } else {
+          fireOrb(24, 0.6, baseAtk * 0.9, '#38bdf8', '分身斬撃', dir);
+        }
         vfx.spawnShockwave(e.position, '#38bdf8', 0.4, 3.2, 0.35);
         break;
       }
@@ -651,7 +803,8 @@ export class EnemyAIManager {
       case 'boss_dismantle':
       case 'dual_dismantle': {
         e.attackCooldown = atk === 'dual_dismantle' ? 2.1 : 2.5;
-        const count = atk === 'dual_dismantle' ? 5 : 3;
+        const baseCount = atk === 'dual_dismantle' ? 5 : 3;
+        const count = e.phase2 ? baseCount + 2 : baseCount;
         for (let i = 0; i < count; i++) {
           const spread = (i - (count - 1) * 0.5) * 0.16;
           const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), spread);
@@ -680,6 +833,8 @@ export class EnemyAIManager {
 
       case 'boss_cleave': {
         e.attackCooldown = 2.6;
+        e.windupFlashTimer = 0.65;
+        vfx.spawnTelegraphGlint(origin, '#dc2626', 1.25);
         if (dist < 8.5) {
           vfx.spawnSlashArc(targetPos, e.rig.root.rotation.y, '#dc2626', 3.6);
           vfx.spawnSlashArc(targetPos, e.rig.root.rotation.y + 1.2, '#f8fafc', 3.2);
@@ -693,6 +848,8 @@ export class EnemyAIManager {
 
       case 'boss_fuga': {
         e.attackCooldown = 4.6;
+        e.windupFlashTimer = 1.1;
+        vfx.spawnTelegraphGlint(origin, '#f97316', 1.55);
         e.telegraphWarning = '竈「開」— 極大炎矢に備えよ！';
         e.telegraphTimer = 1.6;
         callbacks.onCutin('呪いの王', '竈「開」', '#f97316');
@@ -725,6 +882,8 @@ export class EnemyAIManager {
 
       case 'world_cutting_slash': {
         e.attackCooldown = 5.2;
+        e.windupFlashTimer = 1.1;
+        vfx.spawnTelegraphGlint(origin, '#ef4444', 1.6);
         e.telegraphWarning = '警告：世界を断つ斬撃（空間斬）— 軌道から離脱または破壊(C)！';
         e.telegraphTimer = 1.8;
         callbacks.onCutin('龍鱗・反発・番の流星', '世界を断つ斬撃', '#ef4444');
@@ -757,6 +916,7 @@ export class EnemyAIManager {
           owner: 'enemy',
           onDetonate: () => {
             vfx.spawnBeam(origin, dir, 38, 1.35, '#ffffff', '#dc2626', 0.42);
+            vfx.spawnSpatialCrack(origin, 2.8, '#ef4444');
             audio.playGlassShatter();
           },
         });
@@ -767,7 +927,7 @@ export class EnemyAIManager {
 
   public clear(): void {
     for (const e of this.enemies) {
-      this.scene.remove(e.rig.root);
+      removeAndDispose(this.scene, e.rig.root);
     }
     this.enemies = [];
   }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { removeAndDispose } from '../core/ResourceDisposal';
 
 export interface ShikigamiUnit {
   id: number;
@@ -256,14 +257,14 @@ export class ShikigamiManager {
   }
 
   private removeUnit(u: ShikigamiUnit): void {
-    this.scene.remove(u.mesh);
+    removeAndDispose(this.scene, u.mesh);
     const idx = this.units.indexOf(u);
     if (idx >= 0) this.units.splice(idx, 1);
   }
 
   public clear(): void {
     for (const u of this.units) {
-      this.scene.remove(u.mesh);
+      removeAndDispose(this.scene, u.mesh);
     }
     this.units = [];
   }

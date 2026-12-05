@@ -150,3 +150,61 @@
 .animate-chain-pop {
   animation: chainPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Sumi-ink mission rank stamp slam */
+@keyframes rankStamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-3deg);
+  }
+}
+
+.animate-rank-stamp {
+  animation: rankStamp 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Enemy heavy windup telegraph pulse */
+@keyframes telegraphPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.animate-telegraph-pulse {
+  animation: telegraphPulse 0.45s ease-in-out infinite;
+}
+
+/* Crisp Just Dodge / Destroy Parry / Black Flash banner pop */
+@keyframes parryPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.86);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.animate-parry-pop {
+  animation: parryPop 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+

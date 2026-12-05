@@ -7,7 +7,9 @@ import {
   getMissionById,
   type AreaSpec,
   type CharacterSpec,
+  type CompassBlip,
   type CutinEvent,
+  type EnemyScreenMarker,
   type FloatingDamageEvent,
   type HudSnapshot,
   type IrenaWeaponForm,
@@ -23,6 +25,7 @@ import { createProceduralTextures, type ProceduralTextureSet } from '../world/Pr
 import { PhysicsAABB } from '../world/PhysicsAABB';
 import { AreaBuilder, type HubStation } from '../world/AreaBuilder';
 import { PostProcessPipeline } from '../world/PostProcessPipeline';
+import { disposeObject3D, disposeTextureRecord } from './ResourceDisposal';
 import { TobariSystem } from '../world/TobariSystem';
 import { ZaneiSystem } from '../world/ZaneiSystem';
 import { PlayerController } from '../entities/PlayerController';
@@ -43,6 +46,8 @@ export interface EngineListeners {
 }
 
 const _projVec = new THREE.Vector3();
+const _markerVec = new THREE.Vector3();
+const _camForward = new THREE.Vector3();
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -100,6 +105,11 @@ export class GameEngine {
   private destroyed = false;
   private menuOpen = false;
   private elapsed = 0;
+  private slowMoTimer = 0;
+  private slowMoScale = 1.0;
+  private damageFlashAlpha = 0;
+  private parryBanner: { id: number; label: string; sublabel?: string; color: string } | null = null;
+  private parryBannerTimer = 0;
 
   constructor(container: HTMLElement, listeners: EngineListeners) {
     this.container = container;
@@ -208,33 +218,13 @@ export class GameEngine {
     this.enemies.clear();
     this.lockedEnemyId = null;
     this.currentAreaUpdate = null;
+    this.slowMoTimer = 0;
+    this.slowMoScale = 1.0;
+    this.damageFlashAlpha = 0;
+    this.parryBanner = null;
+    this.parryBannerTimer = 0;
     if (this.currentAreaRoot) {
-      const disposedGeos = new Set<THREE.BufferGeometry>();
-      const disposedMats = new Set<THREE.Material>();
-      this.currentAreaRoot.traverse((obj) => {
-        if (
-          (obj as THREE.Mesh).isMesh ||
-          (obj as THREE.Points).isPoints ||
-          (obj as THREE.Line).isLine
-        ) {
-          const renderable = obj as THREE.Mesh;
-          if (renderable.geometry && !disposedGeos.has(renderable.geometry)) {
-            disposedGeos.add(renderable.geometry);
-            renderable.geometry.dispose();
-          }
-          if (Array.isArray(renderable.material)) {
-            for (const m of renderable.material) {
-              if (m && !disposedMats.has(m)) {
-                disposedMats.add(m);
-                m.dispose();
-              }
-            }
-          } else if (renderable.material && !disposedMats.has(renderable.material)) {
-            disposedMats.add(renderable.material);
-            renderable.material.dispose();
-          }
-        }
-      });
+      disposeObject3D(this.currentAreaRoot);
       this.scene.remove(this.currentAreaRoot);
       this.currentAreaRoot = null;
     }
@@ -604,6 +594,16 @@ export class GameEngine {
   private completeMission(victory: boolean): void {
     if (this.missionResult || !this.activeMission) return;
 
+    this.slowMoTimer = 0;
+    this.slowMoScale = 1.0;
+
+    const metrics = this.combat.metrics.getSnapshot();
+    const evalRank = this.combat.metrics.evaluateRank(
+      victory,
+      this.missionTimer,
+      this.combat.getMissionTimeLimit(),
+    );
+
     if (victory) {
       if (this.combat.sandbox.enabled) {
         this.missionResult = {
@@ -612,6 +612,9 @@ export class GameEngine {
           rewardCrystals: 0,
           rewardXp: 0,
           elapsedSec: this.missionTimer,
+          rank: evalRank.rank,
+          rankComment: evalRank.comment,
+          metrics,
         };
         this.audio.playRctBurst();
         this.emitCutin('フリーバトル完了', this.activeMission.title, '#f5d061');
@@ -634,6 +637,9 @@ export class GameEngine {
           droppedToolName: rec.droppedToolName,
           promotedGrade: rec.promotedGrade,
           elapsedSec: this.missionTimer,
+          rank: evalRank.rank,
+          rankComment: evalRank.comment,
+          metrics,
         };
         this.audio.playRctBurst();
         this.emitCutin('任務完了・祓除成功', this.activeMission.title, '#22c55e');
@@ -646,6 +652,9 @@ export class GameEngine {
         rewardCrystals: 0,
         rewardXp: 0,
         elapsedSec: this.missionTimer,
+        rank: evalRank.rank,
+        rankComment: evalRank.comment,
+        metrics,
       };
       this.emitCutin('任務失敗', '呪術高専へ緊急撤退', '#ef4444');
     }
@@ -702,8 +711,40 @@ export class GameEngine {
     }
   }
 
-  private stepSimulation(dt: number): void {
-    this.input.updateHoldTimers(dt);
+  private triggerSlowMo(scale: number, duration: number): void {
+    const activeScale = this.slowMoTimer > 0 ? this.slowMoScale : 1.0;
+    this.slowMoScale = Math.min(activeScale, scale);
+    this.slowMoTimer = Math.max(this.slowMoTimer, duration);
+  }
+
+  private updatePostProcessFx(rawDt: number): void {
+    const maxHp = Math.max(1, this.combat.maxHp);
+    const lowHpRatio = Math.max(0, 1 - this.combat.hp / (maxHp * 0.35));
+    const slowMoRatio =
+      this.slowMoTimer > 0 ? Math.min(1, Math.max(0, (1 - this.slowMoScale) / 0.72)) : 0;
+    this.postProcess.updateCombatFx(rawDt, {
+      lowHpRatio,
+      inZone: this.combat.zoneTimer > 0,
+      chaosActive: this.combat.chaosTimer > 0,
+      burnoutActive: this.combat.burnoutTimer > 0,
+      slowMoRatio,
+      domainTheme: this.domain.activeDomain?.theme ?? null,
+      zaneiActive: this.input.isDown('KeyV'),
+    });
+  }
+
+  private stepSimulation(rawDt: number): void {
+    this.input.updateHoldTimers(rawDt);
+
+    if (this.damageFlashAlpha > 0) {
+      this.damageFlashAlpha = Math.max(0, this.damageFlashAlpha - rawDt * 2.6);
+    }
+    if (this.parryBannerTimer > 0) {
+      this.parryBannerTimer = Math.max(0, this.parryBannerTimer - rawDt);
+      if (this.parryBannerTimer === 0) {
+        this.parryBanner = null;
+      }
+    }
 
     // M key toggles Hub Menu, B key toggles Free Battle Sandbox Drawer, Escape closes overlays
     if (this.input.wasPressed('KeyM') && this.mode === 'hub') {
@@ -717,10 +758,21 @@ export class GameEngine {
     if (!this.menuOpen && !this.missionResult) {
       // Hitstop freeze frame (Black Flash 90ms impact!)
       if (this.combat.hitstopTimer > 0) {
-        this.combat.hitstopTimer = Math.max(0, this.combat.hitstopTimer - dt);
+        this.combat.hitstopTimer = Math.max(0, this.combat.hitstopTimer - rawDt);
+        this.updatePostProcessFx(rawDt);
         this.input.endFrame();
         return;
       }
+
+      let timeScale = 1.0;
+      if (this.slowMoTimer > 0) {
+        this.slowMoTimer = Math.max(0, this.slowMoTimer - rawDt);
+        timeScale = this.slowMoScale;
+        if (this.slowMoTimer === 0) {
+          this.slowMoScale = 1.0;
+        }
+      }
+      const dt = rawDt * timeScale;
 
       this.elapsed += dt;
       this.currentAreaUpdate?.(dt, this.elapsed);
@@ -780,6 +832,32 @@ export class GameEngine {
         onFloatingDamage: (pos: THREE.Vector3, val: number, col: string, label?: string, crit?: boolean) =>
           this.emitFloatingDamage(pos, val, col, label, crit),
         onCutin: (sub: string, title: string, accent: string) => this.emitCutin(sub, title, accent),
+        onCombatEvent: (ev: {
+          kind: 'black_flash' | 'parry' | 'dodge' | 'damage' | 'domain' | 'chaos';
+          label?: string;
+          sublabel?: string;
+          color?: string;
+        }) => {
+          this.postProcess.triggerImpactFlash(ev.kind);
+          if (ev.kind === 'dodge') {
+            this.triggerSlowMo(0.32, 0.24);
+          } else if (ev.kind === 'parry') {
+            this.triggerSlowMo(0.24, 0.28);
+          } else if (ev.kind === 'black_flash') {
+            this.triggerSlowMo(0.28, 0.3);
+          } else if (ev.kind === 'damage') {
+            this.damageFlashAlpha = Math.max(this.damageFlashAlpha, 0.85);
+          }
+          if (ev.label && (ev.kind === 'dodge' || ev.kind === 'parry' || ev.kind === 'black_flash')) {
+            this.parryBanner = {
+              id: this.nextEventId++,
+              label: ev.label,
+              sublabel: ev.sublabel,
+              color: ev.color ?? '#f8fafc',
+            };
+            this.parryBannerTimer = ev.kind === 'parry' ? 1.35 : 1.15;
+          }
+        },
         onPlayerDefeated: () => {
           if (this.mode === 'mission') {
             this.completeMission(false);
@@ -819,6 +897,7 @@ export class GameEngine {
           const target = this.enemies.enemies.find((e) => e.id === targetId && e.alive);
           if (!target) return;
           const res = this.enemies.applyDamage(target, dmg, {}, this.audio, this.vfx, combatCbs.onCutin);
+          this.combat.metrics.recordDamageDealt(res.dealt);
           this.combat.registerHitChain();
           this.emitFloatingDamage(hitPos, res.dealt, color, label);
           this.vfx.spawnSlashArc(target.position, Math.random() * 6, color, 1.8);
@@ -859,6 +938,8 @@ export class GameEngine {
       // Update Domain System & Sure-Hit Effects
       this.domain.update(dt, this.elapsed, this.player.position, this.audio, this.vfx, {
         onClashWin: (domainName) => {
+          this.combat.metrics.recordDomainShattered();
+          this.postProcess.triggerImpactFlash('domain');
           this.emitCutin('領域の押し合い勝利！', `${domainName} が敵領域を粉砕！`, '#38bdf8');
           const boss = this.enemies.getBoss();
           if (boss) boss.stunTimer = Math.max(boss.stunTimer, 4.0);
@@ -879,6 +960,7 @@ export class GameEngine {
                   this.vfx,
                   combatCbs.onCutin,
                 );
+                this.combat.metrics.recordDamageDealt(res.dealt);
                 this.vfx.spawnSlashArc(e.position, Math.random() * Math.PI * 2, '#dc2626', 2.4);
                 this.emitFloatingDamage(
                   e.position.clone().add(new THREE.Vector3(0, 2.1, 0)),
@@ -954,10 +1036,11 @@ export class GameEngine {
       }
     }
 
+    this.updatePostProcessFx(rawDt);
     this.input.endFrame();
 
     // Throttled HUD snapshot push (~15fps to keep React lightweight)
-    this.hudThrottle += dt;
+    this.hudThrottle += rawDt;
     if (this.hudThrottle >= 0.065) {
       this.hudThrottle = 0;
       this.emitHudSnapshot();
@@ -982,6 +1065,109 @@ export class GameEngine {
           y: (-_projVec.y * 0.5 + 0.5) * 100,
           visible: true,
         };
+      }
+    }
+
+    this.camera.getWorldDirection(_camForward);
+    let fx = _camForward.x;
+    let fz = _camForward.z;
+    const horizLen = Math.hypot(fx, fz);
+    if (horizLen < 1e-4) {
+      fx = 0;
+      fz = -1;
+    } else {
+      fx /= horizLen;
+      fz /= horizLen;
+    }
+    const rx = -fz;
+    const rz = fx;
+    const camYawDeg = ((THREE.MathUtils.radToDeg(Math.atan2(fx, -fz)) % 360) + 360) % 360;
+    const bearingAngleDeg = (tx: number, tz: number): number => {
+      const dx = tx - this.player.position.x;
+      const dz = tz - this.player.position.z;
+      const fwdDot = dx * fx + dz * fz;
+      const rightDot = dx * rx + dz * rz;
+      return THREE.MathUtils.radToDeg(Math.atan2(rightDot, fwdDot));
+    };
+
+    const combatEnemies = this.enemies.getAliveCombatEnemies();
+    const markerCandidates = combatEnemies
+      .filter((e) => !e.spec.isBoss && e.position.distanceToSquared(this.player.position) <= 48 * 48)
+      .map((e) => ({ e, distSq: e.position.distanceToSquared(this.player.position) }))
+      .sort((a, b) => a.distSq - b.distSq)
+      .slice(0, 8);
+
+    const enemyMarkers: EnemyScreenMarker[] = [];
+    for (const { e, distSq } of markerCandidates) {
+      _markerVec.copy(e.position);
+      _markerVec.y += 2.15 * e.spec.scale;
+      _markerVec.project(this.camera);
+      if (_markerVec.z < 1) {
+        const sx = (_markerVec.x * 0.5 + 0.5) * 100;
+        const sy = (-_markerVec.y * 0.5 + 0.5) * 100;
+        if (sx >= 4 && sx <= 96 && sy >= 4 && sy <= 96) {
+          enemyMarkers.push({
+            id: e.id,
+            name: e.displayName,
+            hp: Math.round(e.hp),
+            maxHp: e.maxHp,
+            x: sx,
+            y: sy,
+            stunned: e.stunTimer > 0,
+            telegraphing: e.telegraphTimer > 0 || e.windupFlashTimer > 0,
+            isLocked: locked?.id === e.id,
+            distance: Math.round(Math.sqrt(distSq)),
+          });
+        }
+      }
+    }
+
+    const zaneiActive = this.input.isDown('KeyV');
+    const compassTargets: CompassBlip[] = [];
+    if (boss) {
+      compassTargets.push({
+        id: `boss_${boss.id}`,
+        kind: 'boss',
+        label: boss.displayName,
+        angleDeg: bearingAngleDeg(boss.position.x, boss.position.z),
+        distance: Math.round(boss.position.distanceTo(this.player.position)),
+      });
+    }
+    const nearestCompassEnemies = combatEnemies
+      .filter((e) => !e.spec.isBoss)
+      .map((e) => ({ e, distSq: e.position.distanceToSquared(this.player.position) }))
+      .sort((a, b) => a.distSq - b.distSq)
+      .slice(0, 6);
+    for (const { e, distSq } of nearestCompassEnemies) {
+      compassTargets.push({
+        id: `enemy_${e.id}`,
+        kind: 'enemy',
+        label: e.displayName,
+        angleDeg: bearingAngleDeg(e.position.x, e.position.z),
+        distance: Math.round(Math.sqrt(distSq)),
+      });
+    }
+    if (this.mode === 'hub') {
+      for (let i = 0; i < this.hubStations.length; i++) {
+        const st = this.hubStations[i];
+        compassTargets.push({
+          id: `hub_${i}`,
+          kind: 'hub',
+          label: st.label,
+          angleDeg: bearingAngleDeg(st.position.x, st.position.z),
+          distance: Math.round(st.position.distanceTo(this.player.position)),
+        });
+      }
+    } else if (this.mode === 'mission' && zaneiActive) {
+      const zTarget = boss ?? nearestCompassEnemies[0]?.e ?? null;
+      if (zTarget) {
+        compassTargets.push({
+          id: `zanei_${zTarget.id}`,
+          kind: 'zanei',
+          label: '残穢',
+          angleDeg: bearingAngleDeg(zTarget.position.x, zTarget.position.z),
+          distance: Math.round(zTarget.position.distanceTo(this.player.position)),
+        });
       }
     }
 
@@ -1050,9 +1236,12 @@ export class GameEngine {
       rctActive: this.combat.rctActive,
       rctDisabledByVow: this.combat.isRctDisabledByVow(),
       blackFlashReady: this.combat.getBlackFlashReady(),
+      blackFlashWindowPct: Number(this.combat.getBlackFlashWindowPct().toFixed(2)),
       vowRevealAvailable: save.equippedVowIds.includes('reveal_hand') && !this.combat.vowRevealActive,
       vowRevealActive: this.combat.vowRevealActive,
       overtimeState: this.combat.getOvertimeState(this.missionTimer),
+      equippedToolName: this.combat.getEquippedToolName(),
+      activeVows: this.combat.getVowStatuses(this.missionTimer),
       skills: activeSkills.map((sk, idx) => ({
         slot: sk.slot,
         key: keys[idx],
@@ -1094,11 +1283,17 @@ export class GameEngine {
       clash: this.domain.clash ? { ...this.domain.clash } : null,
       missionTimer: Math.floor(this.missionTimer),
       missionTimeLimit: this.combat.getMissionTimeLimit(),
-      remainingEnemies: this.enemies.getAliveCombatEnemies().length,
+      remainingEnemies: combatEnemies.length,
       lockedTargetName: locked ? locked.displayName : null,
       lockedTargetScreen: lockedScreen,
+      enemyMarkers,
+      compassTargets,
+      parryBanner: this.parryBanner,
+      damageFlashAlpha: Number(this.damageFlashAlpha.toFixed(2)),
+      camYawDeg: Math.round(camYawDeg),
+      postProcessActive: this.postProcess.isEnabled(),
       pointerLocked: this.input.pointerLocked,
-      zaneiActive: this.input.isDown('KeyV'),
+      zaneiActive,
       tobariProgress: this.tobariProgress,
       hubInteractHint,
       missionResult: this.missionResult,
@@ -1116,6 +1311,12 @@ export class GameEngine {
     window.removeEventListener('resize', this.handleResize);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.clearCurrentArea();
+    this.player.dispose();
+    this.vfx.dispose();
+    this.domain.dispose();
+    this.enemies.clear();
+    this.shikigami.clear();
+    disposeTextureRecord(this.textures as unknown as Record<string, THREE.Texture>);
     this.postProcess.dispose();
     if (this.scene.environment) {
       this.scene.environment.dispose();

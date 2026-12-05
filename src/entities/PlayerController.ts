@@ -3,6 +3,7 @@ import type { CharacterSpec, IrenaWeaponForm } from '../data';
 import type { InputManager } from '../core/InputManager';
 import type { AudioSynth } from '../core/AudioSynth';
 import type { PhysicsAABB } from '../world/PhysicsAABB';
+import { removeAndDispose } from '../core/ResourceDisposal';
 import { buildPlayerModel, type PlayerVisualRig } from './CharacterModels';
 
 const _forward = new THREE.Vector3();
@@ -59,8 +60,12 @@ export class PlayerController {
   private wallKickCooldown = 0;
   private walkCycle = 0;
   private camShakeIntensity = 0;
+  private camImpulse = new THREE.Vector2();
+  private camArmDist = 8.2;
   private currentFov = 62;
   private fovBoostTimer = 0;
+  private fovPunchDelta = 0;
+  private fovPunchTimer = 0;
   private currentCamPos = new THREE.Vector3(0, 5, 34);
 
   constructor(
@@ -79,7 +84,7 @@ export class PlayerController {
   }
 
   public setCharacter(charSpec: CharacterSpec): void {
-    this.scene.remove(this.rig.root);
+    removeAndDispose(this.scene, this.rig.root);
     this.charSpec = charSpec;
     this.rig = buildPlayerModel(charSpec.id, this.shadowTex, this.isSoftwareGl);
     this.rig.root.position.copy(this.position);
@@ -96,12 +101,17 @@ export class PlayerController {
     this.applyIrenaWeaponVisibility();
   }
 
+  public dispose(): void {
+    removeAndDispose(this.scene, this.rig.root);
+  }
+
   public setSpawn(pos: [number, number, number]): void {
     this.position.set(pos[0], pos[1], pos[2]);
     this.velocity.set(0, 0, 0);
     this.yaw = Math.PI;
     this.camYaw = Math.PI;
     this.camPitch = 0.22;
+    this.camArmDist = 8.2;
     this.grounded = true;
     this.flightActive = false;
     this.diveAttackActive = false;
@@ -128,8 +138,17 @@ export class PlayerController {
     this.camShakeIntensity = Math.max(this.camShakeIntensity, amount);
   }
 
+  public triggerCameraImpulse(dirX: number, dirY: number, strength = 0.35): void {
+    this.camImpulse.set(dirX * strength, dirY * strength);
+  }
+
   public triggerFovKick(duration = 0.28): void {
     this.fovBoostTimer = Math.max(this.fovBoostTimer, duration);
+  }
+
+  public triggerFovPunch(deltaFov: number, duration = 0.24): void {
+    this.fovPunchDelta = deltaFov;
+    this.fovPunchTimer = Math.max(this.fovPunchTimer, duration);
   }
 
   public triggerAirSuspend(duration = 0.28): void {
@@ -501,43 +520,75 @@ export class PlayerController {
     // 6. Animate Procedural Character Rig
     this.animateRig(dt, elapsed, col.groundY);
 
-    // 7. Smooth Third-Person Chase Camera
+    // 7. Smooth Third-Person Chase Camera with Obstacle Collision & Lock-On Framing
+    if (this.fovPunchTimer > 0) {
+      this.fovPunchTimer = Math.max(0, this.fovPunchTimer - dt);
+      if (this.fovPunchTimer <= 0) this.fovPunchDelta = 0;
+    }
+
     const transformZoom = isTransforming ? Math.sin(this.chaosTransformProgress * Math.PI) * 1.4 : 0;
-    const camDist = (this.flightActive ? 10.6 : 8.2) - transformZoom;
+    const baseCamDist = (this.flightActive ? 10.6 : 8.2) - transformZoom;
     const camHeight = this.flightActive ? 3.2 : 2.75;
     _camTarget.set(this.position.x, this.position.y + 1.85, this.position.z);
 
-    const horizDist = camDist * Math.cos(this.camPitch);
+    // Subtle right-shoulder offset when locked on so the target isn't hidden directly behind the character
+    if (lockedTargetPos) {
+      const rightX = Math.cos(this.camYaw);
+      const rightZ = -Math.sin(this.camYaw);
+      _camTarget.x += rightX * 0.52;
+      _camTarget.z += rightZ * 0.52;
+    }
+
+    const horizDist = baseCamDist * Math.cos(this.camPitch);
     _desiredCamPos.set(
       _camTarget.x - Math.sin(this.camYaw) * horizDist,
-      _camTarget.y + camHeight + Math.sin(this.camPitch) * camDist,
+      _camTarget.y + camHeight + Math.sin(this.camPitch) * baseCamDist,
       _camTarget.z - Math.cos(this.camYaw) * horizDist,
     );
     if (_desiredCamPos.y < col.groundY + 0.8) {
       _desiredCamPos.y = col.groundY + 0.8;
     }
 
-    this.currentCamPos.x = THREE.MathUtils.damp(this.currentCamPos.x, _desiredCamPos.x, 12, dt);
-    this.currentCamPos.y = THREE.MathUtils.damp(this.currentCamPos.y, _desiredCamPos.y, 12, dt);
-    this.currentCamPos.z = THREE.MathUtils.damp(this.currentCamPos.z, _desiredCamPos.z, 12, dt);
+    // Clip desired camera against buildings and bounds; pull in fast, recover smoothly
+    const clippedCamPos = physics.clipCameraPosition(_camTarget, _desiredCamPos, 0.52);
+    const targetArmDist = clippedCamPos.distanceTo(_camTarget);
+    const armDamp = targetArmDist < this.camArmDist ? 26 : 8;
+    this.camArmDist = THREE.MathUtils.damp(this.camArmDist, targetArmDist, armDamp, dt);
+
+    const desiredLen = Math.max(0.01, clippedCamPos.distanceTo(_camTarget));
+    const armScale = this.camArmDist / desiredLen;
+    const targetCamX = THREE.MathUtils.lerp(_camTarget.x, clippedCamPos.x, armScale);
+    const targetCamY = THREE.MathUtils.lerp(_camTarget.y, clippedCamPos.y, armScale);
+    const targetCamZ = THREE.MathUtils.lerp(_camTarget.z, clippedCamPos.z, armScale);
+
+    const posDamp = targetArmDist < desiredLen - 0.1 ? 24 : 13;
+    this.currentCamPos.x = THREE.MathUtils.damp(this.currentCamPos.x, targetCamX, posDamp, dt);
+    this.currentCamPos.y = THREE.MathUtils.damp(this.currentCamPos.y, targetCamY, posDamp, dt);
+    this.currentCamPos.z = THREE.MathUtils.damp(this.currentCamPos.z, targetCamZ, posDamp, dt);
 
     camera.position.copy(this.currentCamPos);
-    if (this.camShakeIntensity > 0.005) {
-      camera.position.x += (Math.random() - 0.5) * this.camShakeIntensity;
-      camera.position.y += (Math.random() - 0.5) * this.camShakeIntensity;
+    if (this.camShakeIntensity > 0.005 || this.camImpulse.lengthSq() > 0.0001) {
+      camera.position.x += (Math.random() - 0.5) * this.camShakeIntensity + this.camImpulse.x;
+      camera.position.y += (Math.random() - 0.5) * this.camShakeIntensity + this.camImpulse.y;
       this.camShakeIntensity = THREE.MathUtils.damp(this.camShakeIntensity, 0, 12, dt);
+      this.camImpulse.multiplyScalar(Math.exp(-16 * dt));
     }
 
-    // Dynamic FOV kick for 3D Blink & Meteor Dive speed sensation
-    const desiredFov = this.diveAttackActive ? 74 : this.fovBoostTimer > 0 ? 71 : this.flightActive ? 65 : 62;
+    // Dynamic FOV kick for 3D Blink, Meteor Dive, Black Flash zoom punch & flight
+    const baseFov = this.diveAttackActive ? 74 : this.fovBoostTimer > 0 ? 71 : this.flightActive ? 65 : 62;
+    const desiredFov = THREE.MathUtils.clamp(
+      baseFov + (this.fovPunchTimer > 0 ? this.fovPunchDelta : 0),
+      48,
+      82,
+    );
     if (Math.abs(this.currentFov - desiredFov) > 0.08) {
-      this.currentFov = THREE.MathUtils.damp(this.currentFov, desiredFov, 9, dt);
+      this.currentFov = THREE.MathUtils.damp(this.currentFov, desiredFov, 11, dt);
       camera.fov = this.currentFov;
       camera.updateProjectionMatrix();
     }
 
     if (lockedTargetPos) {
-      _lookAtPt.copy(_camTarget).lerp(lockedTargetPos, 0.28);
+      _lookAtPt.copy(_camTarget).lerp(lockedTargetPos, 0.3);
       _lookAtPt.y = Math.max(_camTarget.y - 0.4, _lookAtPt.y);
       camera.lookAt(_lookAtPt);
     } else {

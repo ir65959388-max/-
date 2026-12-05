@@ -183,4 +183,105 @@ export class PhysicsAABB {
     }
     return null;
   }
+
+  /**
+   * Clips a desired third-person camera position against solid AABB buildings, area bounds,
+   * and ground plane so the camera never clips inside walls or underground.
+   */
+  public clipCameraPosition(
+    origin: THREE.Vector3,
+    desired: THREE.Vector3,
+    padding = 0.52,
+  ): THREE.Vector3 {
+    const dirX = desired.x - origin.x;
+    const dirY = desired.y - origin.y;
+    const dirZ = desired.z - origin.z;
+
+    let minT = 1.0;
+
+    // 1. Slab ray intersection against every solid AABB box
+    for (let i = 0; i < this.boxes.length; i++) {
+      const b = this.boxes[i];
+      const minX = b.x - b.width * 0.5 - padding;
+      const maxX = b.x + b.width * 0.5 + padding;
+      const minY = (b.baseY ?? 0) - 0.1;
+      const maxY = b.height + padding;
+      const minZ = b.z - b.depth * 0.5 - padding;
+      const maxZ = b.z + b.depth * 0.5 + padding;
+
+      // Skip if ray origin starts inside this expanded box
+      if (
+        origin.x > minX &&
+        origin.x < maxX &&
+        origin.y > minY &&
+        origin.y < maxY &&
+        origin.z > minZ &&
+        origin.z < maxZ
+      ) {
+        continue;
+      }
+
+      let tMin = 0.0;
+      let tMax = minT;
+      let hit = true;
+
+      const slabs: [number, number, number, number][] = [
+        [origin.x, dirX, minX, maxX],
+        [origin.y, dirY, minY, maxY],
+        [origin.z, dirZ, minZ, maxZ],
+      ];
+
+      for (let s = 0; s < 3; s++) {
+        const [o, d, bMin, bMax] = slabs[s];
+        if (Math.abs(d) < 1e-6) {
+          if (o < bMin || o > bMax) {
+            hit = false;
+            break;
+          }
+        } else {
+          let t1 = (bMin - o) / d;
+          let t2 = (bMax - o) / d;
+          if (t1 > t2) {
+            const tmp = t1;
+            t1 = t2;
+            t2 = tmp;
+          }
+          tMin = Math.max(tMin, t1);
+          tMax = Math.min(tMax, t2);
+          if (tMin > tMax) {
+            hit = false;
+            break;
+          }
+        }
+      }
+
+      if (hit && tMin > 0.02 && tMin < minT) {
+        minT = Math.max(0.18, tMin);
+      }
+    }
+
+    // 2. Clamp against outer Tobari area bounds
+    const maxBound = Math.max(12, this.halfBound - padding);
+    const axisClamp = (o: number, d: number, limit: number): number => {
+      if (d > 1e-6 && o + d * minT > limit) {
+        return Math.max(0.18, (limit - o) / d);
+      }
+      if (d < -1e-6 && o + d * minT < -limit) {
+        return Math.max(0.18, (-limit - o) / d);
+      }
+      return minT;
+    };
+    minT = axisClamp(origin.x, dirX, maxBound);
+    minT = axisClamp(origin.z, dirZ, maxBound);
+
+    const out = new THREE.Vector3(
+      origin.x + dirX * minT,
+      origin.y + dirY * minT,
+      origin.z + dirZ * minT,
+    );
+    if (out.y < 0.65) {
+      out.y = 0.65;
+    }
+    return out;
+  }
 }

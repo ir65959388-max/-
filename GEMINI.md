@@ -3,6 +3,7 @@
 ## 1. プロジェクト概要
 - 個人用の現代呪術3DアクションRPG（Vite / React / TypeScript / Three.js / Tailwind CSS）
 - 詳細仕様の正本は `public/assets/aistudio/Project_Tobari_Master_Prompt_6c71d756.md` を参照すること
+- 直近の実装構成・主要API索引・設計契約・引き継ぎメモは `docs/PROJECT_MEMORY.md` を確認すること
 - ガチャなし・全6キャラ（虎杖・伏黒・五条・宿儺・甚爾・いれーな）自由切替、1任務3〜5分のテンポ重視設計を維持する
 
 ## 2. 技術・ビジュアル制約
@@ -17,11 +18,12 @@
 
 ## 4. 主要ディレクトリ
 - `src/data/`：全データ定義JSON（キャラ・敵・エリア・任務・呪具・縛り）と `types.ts`
-- `src/core/`：`GameEngine.ts` / `InputManager.ts` / `SaveManager.ts` / `AudioSynth.ts`
-- `src/world/`：`AreaBuilder.ts` / `StageArchitecture.ts` / `ProceduralTextures.ts` / `PhysicsAABB.ts` / `TobariSystem.ts` / `ZaneiSystem.ts`
-- `src/combat/`：`CombatSystem.ts` / `SkillExecutor.ts` / `DomainSystem.ts` / `VfxSystem.ts`
+- `src/core/`：`GameEngine.ts` / `InputManager.ts` / `SaveManager.ts` / `AudioSynth.ts` / `ResourceDisposal.ts`
+- `src/world/`：`AreaBuilder.ts` / `StageArchitecture.ts` / `ProceduralTextures.ts` / `PhysicsAABB.ts` / `PostProcessPipeline.ts` / `TobariSystem.ts` / `ZaneiSystem.ts`
+- `src/combat/`：`CombatSystem.ts` / `CombatMetrics.ts` / `SkillExecutor.ts` / `DomainSystem.ts` / `DomainVisuals.ts` / `VfxSystem.ts`
 - `src/entities/`：`PlayerController.ts` / `EnemyAI.ts` / `CharacterModels.ts` / `ShikigamiManager.ts`
-- `src/ui/`：`HudOverlay.tsx` / `HubMenuModal.tsx` / `FreeBattleDrawer.tsx`
+- `src/ui/`：`HudOverlay.tsx` / `TacticalCompass.tsx` / `MissionResultModal.tsx` / `HubMenuModal.tsx` / `FreeBattleDrawer.tsx`
+- `tests/` / `docs/`：`tsx --test` 向けロジックテスト一式と引き継ぎドキュメント（`docs/PROJECT_MEMORY.md`）
 
 ## 5. 開発・Git運用ルール（AI Studio / Antigravity / GitHub CLI 併用）
 - **作業ログ記録（必須）**：1回の作業を完了するごとに、必ずリポジトリ直下の `WORKLOG.md` へ**「何をしたか（作業内容・主な変更ファイル・検証結果）」**と**「自分は誰か（AI Studio / Antigravity / 使用エージェント名・ユーザー名等）」**を所定のフォーマットで先頭へ追記すること

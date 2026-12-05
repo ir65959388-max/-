@@ -261,6 +261,43 @@ export interface DomainClashState {
   maxTime: number;
 }
 
+export type { CombatMetricsSnapshot, MissionRank } from '../combat/CombatMetrics';
+import type { CombatMetricsSnapshot, MissionRank } from '../combat/CombatMetrics';
+
+export interface EnemyScreenMarker {
+  id: number;
+  name: string;
+  hp: number;
+  maxHp: number;
+  x: number;
+  y: number;
+  stunned: boolean;
+  telegraphing: boolean;
+  isLocked: boolean;
+  distance: number;
+}
+
+export interface CompassBlip {
+  id: string;
+  kind: 'boss' | 'enemy' | 'zanei' | 'hub';
+  label?: string;
+  angleDeg: number;
+  distance: number;
+}
+
+export interface ParryBannerState {
+  id: number;
+  label: string;
+  sublabel?: string;
+  color: string;
+}
+
+export interface ActiveVowStatus {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
 export interface MissionResultState {
   victory: boolean;
   missionTitle: string;
@@ -269,6 +306,9 @@ export interface MissionResultState {
   droppedToolName?: string;
   promotedGrade?: string;
   elapsedSec: number;
+  rank: MissionRank;
+  rankComment: string;
+  metrics: CombatMetricsSnapshot;
 }
 
 export type IrenaWeaponForm = 'sword' | 'hammer' | 'spear';
@@ -320,9 +360,12 @@ export interface HudSnapshot {
   rctActive: boolean;
   rctDisabledByVow: boolean;
   blackFlashReady: boolean;
+  blackFlashWindowPct: number;
   vowRevealAvailable: boolean;
   vowRevealActive: boolean;
   overtimeState: 'none' | 'early' | 'overtime';
+  equippedToolName: string;
+  activeVows: ActiveVowStatus[];
   skills: {
     slot: 1 | 2 | 3;
     key: string;
@@ -355,6 +398,12 @@ export interface HudSnapshot {
   remainingEnemies: number;
   lockedTargetName: string | null;
   lockedTargetScreen: { x: number; y: number; visible: boolean };
+  enemyMarkers: EnemyScreenMarker[];
+  compassTargets: CompassBlip[];
+  parryBanner: ParryBannerState | null;
+  damageFlashAlpha: number;
+  camYawDeg: number;
+  postProcessActive: boolean;
   pointerLocked: boolean;
   zaneiActive: boolean;
   tobariProgress: number;

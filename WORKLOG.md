@@ -18,6 +18,16 @@
 
 ## ログ一覧
 
+### 2026-12-05 16:21 | 作業者: Antigravity
+- **作業内容**: `/compact` および他チャット／AI Studio との引き継ぎ時に仕様・関数シグネチャ・設計契約の忘却を防ぐため、プロジェクト継続記憶＆API索引ドキュメント `docs/PROJECT_MEMORY.md` を新規作成し、`GEMINI.md` に参照導線と最新ディレクトリ構成を追記
+- **変更ファイル**: `docs/PROJECT_MEMORY.md`, `GEMINI.md`, `WORKLOG.md`
+- **検証**: ドキュメント追加・整備後に `npm test`（14/14件合格）および `npx tsc --noEmit`（エラー0）を再確認
+
+### 2026-12-05 16:15 | 作業者: Antigravity
+- **作業内容**: パターン1自走改修（Phase D→A→B→C）を完遂。① **Phase D（基盤整備・検証）**: GPUリソース共通破棄ヘルパー（`ResourceDisposal.ts`）と戦闘戦績・ランク評価（`CombatMetrics.ts`）を導入し、`tsx --test` によるロジック自動テストを整備 ② **Phase A（手触り・カメラ・演出）**: `PhysicsAABB.clipCameraPosition` による壁抜け防止カメラ、スプリングアーム補間・ショルダーオフセット・FOVパンチ、動的ポストプロセスシェーダー（黒閃/パリィ/ジャスト回避/被弾/低HP/領域色調＋スローモーション制御）、ハザード・敵大技の予兆グリントおよびCキー破壊パリィ計測を実装 ③ **Phase B（領域展開・特級ボス戦）**: `DomainVisuals.ts` へ全7領域テーマの3D環境・`0.65s` 結界展開シェーダー（閉じた結界ドーム／閉じない領域の地上儀式紋）と3D領域押し合い演出を分離・実装し、`EnemyAI.ts` に距離・連続使用抑止付き攻撃選択と特級6ボス第2形態パターンを追加 ④ **Phase C（HUD刷新・任務リザルト）**: 上部タクティカルコンパス（`TacticalCompass.tsx`）、敵頭上HP/STUN/`!`予兆マーカー、黒閃収束バー、ジャスト回避/破壊パリィバナー、呪具・縛りバッジ、スキルCD表示、ポストプロセス有効時の二重ビネット抑止、および墨印ランク＋詳細戦績モーダル（`MissionResultModal.tsx`）を実装
+- **変更ファイル**: `src/core/ResourceDisposal.ts`, `src/combat/CombatMetrics.ts`, `src/combat/DomainVisuals.ts`, `src/combat/DomainSystem.ts`, `src/combat/CombatSystem.ts`, `src/combat/VfxSystem.ts`, `src/entities/PlayerController.ts`, `src/entities/EnemyAI.ts`, `src/entities/ShikigamiManager.ts`, `src/world/PhysicsAABB.ts`, `src/world/PostProcessPipeline.ts`, `src/core/GameEngine.ts`, `src/data/types.ts`, `src/ui/TacticalCompass.tsx`, `src/ui/MissionResultModal.tsx`, `src/ui/HudOverlay.tsx`, `src/index.css`, `tests/resource_disposal.test.ts`, `tests/physics_aabb.test.ts`, `tests/combat_and_data.test.ts`, `package.json`, `tsconfig.json`, `WORKLOG.md`
+- **検証**: `npm test`（14/14件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（`any`/`@ts-ignore`/`TODO` 等 0件）、`npm run build`（Viteビルド成功）を確認（※`GEMINI.md` に従いブラウザテストは未実施）
+
 ### 2026-12-04 17:05 | 作業者: AI Studio
 - **作業内容**: 作業ログファイル（`WORKLOG.md`）を新規作成し、`GEMINI.md` の開発・Git運用ルールへ「作業ごとに作業内容と作業者（自分が誰か）を `WORKLOG.md` に記録すること」を追記
 - **変更ファイル**: `WORKLOG.md`, `GEMINI.md`

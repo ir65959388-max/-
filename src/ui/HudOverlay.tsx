@@ -12,6 +12,8 @@ import {
   Zap,
 } from 'lucide-react';
 import type { CutinEvent, FloatingDamageEvent, HudSnapshot, IrenaWeaponForm } from '../data';
+import { MissionResultModal } from './MissionResultModal';
+import { TacticalCompass } from './TacticalCompass';
 
 interface HudOverlayProps {
   hud: HudSnapshot | null;
@@ -85,16 +87,77 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   const activeWeaponInfo = weaponMeta.find((w) => w.id === hud.irenaWeaponForm) ?? weaponMeta[0];
   const chainRank = getChainRank(hud.chainCount);
 
+  const isLowHp = hpPct < 28 && hud.hp > 0;
+  const edgeAlertOpacity = Math.min(
+    0.68,
+    hud.damageFlashAlpha * 0.42 + (isLowHp ? 0.22 : 0),
+  );
+
   return (
     <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden select-none">
-      {/* Subtle cinematic vignette framing the 3D scene */}
-      <div
-        className="pointer-events-none fixed inset-0"
-        style={{
-          background:
-            'radial-gradient(circle at 50% 50%, transparent 62%, rgba(4, 5, 10, 0.42) 100%)',
-        }}
-      />
+      {/* Subtle cinematic vignette only when PostProcessPipeline WebGL vignette is inactive */}
+      {!hud.postProcessActive && (
+        <div
+          className="pointer-events-none fixed inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 50%, transparent 62%, rgba(4, 5, 10, 0.42) 100%)',
+          }}
+        />
+      )}
+
+      {/* Dynamic crimson damage flash & low-HP edge alert */}
+      {edgeAlertOpacity > 0.01 && (
+        <div
+          className={`pointer-events-none fixed inset-0 transition-opacity duration-75 ${
+            isLowHp ? 'animate-pulse' : ''
+          }`}
+          style={{
+            opacity: edgeAlertOpacity,
+            background:
+              'radial-gradient(circle at 50% 50%, transparent 56%, rgba(185, 28, 28, 0.72) 100%)',
+          }}
+        />
+      )}
+
+      {/* Overhead Non-Boss Enemy HP, Stun & Windup Telegraph Markers */}
+      {!menuOpen &&
+        !sandboxOpen &&
+        !hud.missionResult &&
+        hud.enemyMarkers.map((m) => {
+          const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
+          return (
+            <div
+              key={m.id}
+              className="pointer-events-none fixed -translate-x-1/2 -translate-y-full flex flex-col items-center gap-0.5"
+              style={{ left: `${m.x}%`, top: `${m.y}%` }}
+            >
+              {m.telegraphing && (
+                <div className="animate-telegraph-pulse font-mono-num text-xs font-black text-amber-300 bg-red-950/90 border border-amber-400/80 px-1.5 leading-tight shadow-[0_0_8px_rgba(239,68,68,0.85)]">
+                  !
+                </div>
+              )}
+              {m.stunned && (
+                <span className="bg-sky-950/88 border border-sky-400/70 px-1 text-[9px] font-mono-num font-bold tracking-wider text-sky-200 leading-tight">
+                  STUN
+                </span>
+              )}
+              <div
+                className={`h-1.5 w-14 bg-[#07080d]/90 p-[1px] ring-1 ${
+                  m.isLocked ? 'ring-amber-400/80' : 'ring-white/18'
+                }`}
+              >
+                <div
+                  className="h-full transition-all duration-100"
+                  style={{
+                    width: `${pct}%`,
+                    backgroundColor: m.isLocked ? '#f5d061' : '#ef4444',
+                  }}
+                />
+              </div>
+            </div>
+          );
+        })}
 
       {/* Floating 3D-projected Damage Numbers */}
       {damages.map((d) => (
@@ -326,10 +389,33 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             </span>
           )}
         </div>
+
+        {/* Equipped Cursed Tool & Binding Vows Chips */}
+        <div className="mt-1.5 pl-[70px] flex flex-wrap items-center gap-1.5 text-[10px]">
+          <span className="border border-white/12 bg-[#07080d]/76 px-2 py-0.5 text-slate-200 whitespace-nowrap">
+            呪具 · <strong className="text-amber-200">{hud.equippedToolName}</strong>
+          </span>
+          {hud.activeVows.map((v) => (
+            <span
+              key={v.id}
+              className={`border px-2 py-0.5 whitespace-nowrap ${
+                v.active
+                  ? 'border-amber-400/55 bg-amber-950/35 text-amber-200 font-semibold'
+                  : 'border-white/8 bg-[#07080d]/65 text-slate-400'
+              }`}
+            >
+              {v.name}
+            </span>
+          ))}
+        </div>
       </div>
 
-      {/* Top-Center: Cinema Boss Health Bar, Active Domain & Clash */}
+      {/* Top-Center: Tactical Compass, Cinema Boss Health Bar, Active Domain & Clash */}
       <div className="fixed top-4 left-1/2 -translate-x-1/2 flex w-[min(560px,88vw)] flex-col items-center gap-2">
+        {!menuOpen && !sandboxOpen && !hud.missionResult && !hud.clash?.active && (
+          <TacticalCompass camYawDeg={hud.camYawDeg} targets={hud.compassTargets} />
+        )}
+
         {/* Active Domain Banner */}
         {hud.activeDomainBanner && (
           <div className="flex w-full items-center justify-between bg-gradient-to-r from-transparent via-[#090812]/90 to-transparent border-y border-white/12 px-8 py-1 text-xs">
@@ -456,11 +542,41 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         </div>
       )}
 
-      {/* Black Flash Timing Prompt */}
+      {/* Crisp Just Dodge / Destroy Parry / Black Flash Banner */}
+      {hud.parryBanner && !menuOpen && !sandboxOpen && !hud.missionResult && (
+        <div
+          key={hud.parryBanner.id}
+          className="animate-parry-pop pointer-events-none fixed left-1/2 top-[43%] bg-gradient-to-r from-transparent via-[#080a12]/90 to-transparent border-y px-9 py-1.5 text-center"
+          style={{ borderColor: `${hud.parryBanner.color}88` }}
+        >
+          <div
+            className="font-serif-jp text-base font-extrabold tracking-[0.24em] whitespace-nowrap"
+            style={{
+              color: hud.parryBanner.color,
+              textShadow: `0 0 14px ${hud.parryBanner.color}88, 0 2px 8px rgba(0,0,0,0.95)`,
+            }}
+          >
+            {hud.parryBanner.label}
+          </div>
+          {hud.parryBanner.sublabel && (
+            <div className="mt-0.5 font-mono-num text-[10px] font-semibold tracking-wider text-slate-200 whitespace-nowrap">
+              {hud.parryBanner.sublabel}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Black Flash Timing Prompt + Converging Timing Bar */}
       {hud.blackFlashReady && !menuOpen && !sandboxOpen && (
         <div className="fixed left-1/2 top-[58%] -translate-x-1/2 bg-gradient-to-r from-transparent via-[#120408]/95 to-transparent border-y border-red-500/80 px-10 py-1.5 text-center">
           <div className="font-serif-jp text-sm font-extrabold tracking-[0.22em] text-red-400 drop-shadow-[0_0_12px_rgba(239,68,68,0.85)]">
             黒閃受付 — 右クリック
+          </div>
+          <div className="mx-auto mt-1 h-1 w-44 overflow-hidden bg-black/80 ring-1 ring-red-500/40">
+            <div
+              className="h-full bg-gradient-to-r from-red-600 via-red-400 to-white transition-[width] duration-75"
+              style={{ width: `${Math.round(hud.blackFlashWindowPct * 100)}%` }}
+            />
           </div>
         </div>
       )}
@@ -671,53 +787,87 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           {!dockCollapsed && (
             <div className="flex items-stretch justify-center gap-2 flex-wrap">
               {/* Skills Q / E / R */}
-              {hud.skills.map((sk) => (
-                <div
-                  key={sk.slot}
-                  className={`clip-chamfer-sm relative min-w-[126px] backdrop-blur-md px-3 py-2 transition-all ${
-                    hud.chaosActive
-                      ? 'bg-[#120e08]/84 border border-amber-400/55 shadow-[inset_0_1px_0_rgba(245,208,97,0.35)]'
-                      : sk.canCast
-                        ? 'bg-[#090b12]/80 border border-white/14'
-                        : 'bg-[#07080d]/72 border border-white/6 opacity-45'
-                  }`}
-                >
+              {hud.skills.map((sk) => {
+                const cdPct =
+                  sk.cooldown > 0
+                    ? sk.maxCooldown > 0
+                      ? Math.min(100, Math.round((sk.cooldown / sk.maxCooldown) * 100))
+                      : 100
+                    : 0;
+                return (
                   <div
-                    className="absolute top-0 left-2 right-2 h-[2px]"
-                    style={{
-                      backgroundColor: hud.chaosActive
-                        ? '#f5d061'
+                    key={sk.slot}
+                    className={`clip-chamfer-sm relative min-w-[126px] overflow-hidden backdrop-blur-md px-3 py-2 transition-all ${
+                      hud.chaosActive
+                        ? 'bg-[#120e08]/84 border border-amber-400/55 shadow-[inset_0_1px_0_rgba(245,208,97,0.35)]'
                         : sk.canCast
-                          ? hud.charAccent
-                          : 'transparent',
-                      opacity: sk.canCast ? 0.8 : 0,
-                    }}
-                  />
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="font-mono-num font-extrabold text-amber-200/95">{sk.key}</span>
-                    <span className="font-mono-num text-slate-400">
-                      {sk.ceCost > 0 ? `CE ${sk.ceCost}` : 'FREE'}
-                    </span>
+                          ? 'bg-[#090b12]/80 border border-white/14'
+                          : 'bg-[#07080d]/72 border border-white/6 opacity-50'
+                    }`}
+                  >
+                    {sk.cooldown > 0 && (
+                      <div
+                        className="pointer-events-none absolute bottom-0 left-0 right-0 bg-slate-950/75 border-t border-amber-300/45 transition-all duration-100"
+                        style={{ height: `${cdPct}%` }}
+                      />
+                    )}
+                    <div
+                      className="absolute top-0 left-2 right-2 h-[2px]"
+                      style={{
+                        backgroundColor: hud.chaosActive
+                          ? '#f5d061'
+                          : sk.canCast
+                            ? hud.charAccent
+                            : 'transparent',
+                        opacity: sk.canCast ? 0.8 : 0,
+                      }}
+                    />
+                    <div className="relative z-10 flex items-center justify-between text-[10px]">
+                      <span className="font-mono-num font-extrabold text-amber-200/95">{sk.key}</span>
+                      <span className="font-mono-num text-slate-300">
+                        {sk.cooldown > 0 ? (
+                          <span className="font-bold text-amber-300">{sk.cooldown}s</span>
+                        ) : sk.ceCost > 0 ? (
+                          `CE ${sk.ceCost}`
+                        ) : (
+                          'FREE'
+                        )}
+                      </span>
+                    </div>
+                    <div className="relative z-10 mt-1 font-serif-jp text-xs font-bold tracking-wide text-slate-100 whitespace-nowrap">
+                      {sk.name}
+                    </div>
                   </div>
-                  <div className="mt-1 font-serif-jp text-xs font-bold tracking-wide text-slate-100 whitespace-nowrap">
-                    {sk.name}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
 
               {/* C: Manual Destroy / Simple Domain */}
               <div
-                className={`clip-chamfer-sm min-w-[104px] backdrop-blur-md px-3 py-2 border transition-all ${
+                className={`clip-chamfer-sm relative min-w-[104px] overflow-hidden backdrop-blur-md px-3 py-2 border transition-all ${
                   hud.destroyParryActive || hud.simpleDomainActive
                     ? 'border-amber-300 bg-amber-500/20'
-                    : 'border-white/12 bg-[#090b12]/80'
+                    : hud.destroyParryCooldown > 0
+                      ? 'border-white/8 bg-[#07080d]/75 opacity-65'
+                      : 'border-white/12 bg-[#090b12]/80'
                 }`}
               >
-                <div className="flex items-center justify-between text-[10px] text-slate-400">
+                {hud.destroyParryCooldown > 0 && (
+                  <div
+                    className="pointer-events-none absolute bottom-0 left-0 right-0 bg-slate-950/70 border-t border-slate-400/35"
+                    style={{ height: `${Math.min(100, Math.round((hud.destroyParryCooldown / 5) * 100))}%` }}
+                  />
+                )}
+                <div className="relative z-10 flex items-center justify-between text-[10px] text-slate-400">
                   <span className="font-mono-num font-extrabold text-slate-100">C</span>
-                  <Shield className="h-3 w-3 text-slate-400" />
+                  {hud.destroyParryCooldown > 0 ? (
+                    <span className="font-mono-num font-bold text-amber-300">
+                      {hud.destroyParryCooldown}s
+                    </span>
+                  ) : (
+                    <Shield className="h-3 w-3 text-slate-400" />
+                  )}
                 </div>
-                <div className="mt-1 font-serif-jp text-xs font-bold text-slate-100 whitespace-nowrap">
+                <div className="relative z-10 mt-1 font-serif-jp text-xs font-bold text-slate-100 whitespace-nowrap">
                   {hud.charId === 'irena_oc' ? '破壊パリィ' : '簡易領域'}
                 </div>
               </div>
@@ -798,65 +948,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Mission Result Modal Overlay */}
       {hud.missionResult && (
-        <div className="pointer-events-auto fixed inset-0 flex items-center justify-center bg-black/78 backdrop-blur-sm p-4">
-          <div className="clip-chamfer w-full max-w-md bg-[#0a0c13]/96 border border-white/14 p-7">
-            <div className="font-mono-num text-[11px] font-bold tracking-[0.26em] text-slate-400">
-              {hud.missionResult.victory ? 'MISSION CLEARED' : 'MISSION FAILED'}
-            </div>
-            <h2
-              className={`mt-1.5 font-serif-jp text-3xl font-extrabold tracking-wide ${
-                hud.missionResult.victory ? 'text-amber-300' : 'text-red-400'
-              }`}
-            >
-              {hud.missionResult.victory ? '祓除完了' : '任務失敗'}
-            </h2>
-            <p className="mt-1 text-sm text-slate-300">{hud.missionResult.missionTitle}</p>
-
-            <div className="mt-6 space-y-2.5 border-y border-white/10 py-4 text-sm">
-              <div className="flex justify-between">
-                <span className="text-slate-400">経過時間</span>
-                <span className="font-mono-num font-bold text-slate-100">
-                  {formatTime(Math.floor(hud.missionResult.elapsedSec))}
-                </span>
-              </div>
-              {hud.missionResult.victory && (
-                <>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">獲得呪力結晶</span>
-                    <span className="font-mono-num font-bold text-amber-300">
-                      +{hud.missionResult.rewardCrystals.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">獲得経験値</span>
-                    <span className="font-mono-num text-slate-100">
-                      +{hud.missionResult.rewardXp.toLocaleString()} XP
-                    </span>
-                  </div>
-                  {hud.missionResult.promotedGrade && (
-                    <div className="flex justify-between text-sky-300 font-bold">
-                      <span>等級昇格</span>
-                      <span>{hud.missionResult.promotedGrade} 昇格！</span>
-                    </div>
-                  )}
-                  {hud.missionResult.droppedToolName && (
-                    <div className="flex justify-between text-amber-300 font-bold">
-                      <span>特級呪具ドロップ</span>
-                      <span>{hud.missionResult.droppedToolName} 獲得！</span>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
-            <button
-              onClick={onReturnToHub}
-              className="clip-chamfer-sm mt-6 w-full bg-gradient-to-r from-amber-400 to-amber-500 py-2.5 text-sm font-bold text-slate-950 hover:from-amber-300 hover:to-amber-400 transition-colors cursor-pointer"
-            >
-              呪術高専へ帰還
-            </button>
-          </div>
-        </div>
+        <MissionResultModal result={hud.missionResult} onReturnToHub={onReturnToHub} />
       )}
     </div>
   );

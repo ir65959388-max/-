@@ -14,6 +14,8 @@ import {
 } from '../src/data';
 import { CombatMetricsTracker } from '../src/combat/CombatMetrics';
 import { CombatSystem } from '../src/combat/CombatSystem';
+import { computeInitialClashState } from '../src/combat/DomainSystem';
+import { selectEnemyAttack } from '../src/entities/EnemyAI';
 
 test('Game data catalogs are complete and cross-references resolve validly', () => {
   assert.equal(CHARACTERS.length, 6);
@@ -106,4 +108,54 @@ test('CombatSystem calculates vows, CE circulation, RCT unlock, and Chaos skills
   assert.equal(combatIrena.getActiveSkills()[0].id, irena.skills[0].id);
   combatIrena.chaosTimer = 20;
   assert.equal(combatIrena.getActiveSkills()[0].id, irena.chaosMode!.skills[0].id);
+});
+
+test('computeInitialClashState computes barrier, refinement, and Zone bonuses within bounds', () => {
+  const baseCalc = computeInitialClashState(
+    { clashPower: 80, openBarrier: false },
+    { clashPower: 80, openBarrier: false },
+    1,
+    false,
+  );
+  const boostedCalc = computeInitialClashState(
+    { clashPower: 80, openBarrier: true },
+    { clashPower: 80, openBarrier: false },
+    5,
+    true,
+  );
+  assert.ok(boostedCalc.playerPower > baseCalc.playerPower);
+  assert.ok(boostedCalc.initialProgress > baseCalc.initialProgress);
+  assert.ok(boostedCalc.initialProgress >= 30 && boostedCalc.initialProgress <= 70);
+
+  const clampedHigh = computeInitialClashState(
+    { clashPower: 200, openBarrier: true },
+    { clashPower: 40, openBarrier: false },
+    10,
+    true,
+  );
+  const clampedLow = computeInitialClashState(
+    { clashPower: 20, openBarrier: false },
+    { clashPower: 200, openBarrier: true },
+    1,
+    false,
+  );
+  assert.equal(clampedHigh.initialProgress, 70);
+  assert.equal(clampedLow.initialProgress, 30);
+});
+
+test('selectEnemyAttack prevents heavy ultimate repeats and adapts to distance', () => {
+  assert.equal(selectEnemyAttack({ attacks: [], isBoss: false }, 5, false, null), null);
+  assert.equal(selectEnemyAttack({ attacks: ['melee_swipe'], isBoss: false }, 5, false, 'melee_swipe'), 'melee_swipe');
+
+  const sukuna = getEnemyById('sukuna_true');
+  // Never picks heavy ultimate twice in a row regardless of RNG sample
+  for (const r of [0, 0.25, 0.5, 0.75, 0.99]) {
+    const picked = selectEnemyAttack(sukuna, 12, true, 'world_cutting_slash', () => r);
+    assert.notEqual(picked, 'world_cutting_slash');
+  }
+
+  // Favors close-range melee move when close & low-end RNG hits weighted bucket
+  const simpleSpec = { attacks: ['boss_cleave', 'curse_bolt'], isBoss: true };
+  assert.equal(selectEnemyAttack(simpleSpec, 4, false, null, () => 0.4), 'boss_cleave');
+  assert.equal(selectEnemyAttack(simpleSpec, 24, false, null, () => 0.4), 'curse_bolt');
 });

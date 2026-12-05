@@ -2,6 +2,7 @@ import {
   CHARACTERS,
   CURSED_TOOLS,
   GRADE_NAMES,
+  type GraphicsQuality,
   type MissionRank,
   type MissionRecord,
   type SaveData,
@@ -27,6 +28,8 @@ function createDefaultSave(): SaveData {
     charRefinement,
     clearedMissionIds: [],
     sfxVolume: 0.55,
+    graphicsQuality: 'high',
+    postProcessEnabled: true,
     unlockAllMissionsDebug: false,
     missionRecords: {},
   };
@@ -45,9 +48,21 @@ export class SaveManager {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return def;
       const parsed = JSON.parse(raw) as Partial<SaveData>;
+      const graphicsQuality: GraphicsQuality =
+        parsed.graphicsQuality === 'low' ||
+        parsed.graphicsQuality === 'medium' ||
+        parsed.graphicsQuality === 'high'
+          ? parsed.graphicsQuality
+          : def.graphicsQuality;
+      const postProcessEnabled =
+        typeof parsed.postProcessEnabled === 'boolean'
+          ? parsed.postProcessEnabled
+          : def.postProcessEnabled;
       const merged: SaveData = {
         ...def,
         ...parsed,
+        graphicsQuality,
+        postProcessEnabled,
         charRefinement: { ...def.charRefinement, ...(parsed.charRefinement ?? {}) },
         ownedToolIds: Array.from(new Set([...def.ownedToolIds, ...(parsed.ownedToolIds ?? [])])),
         equippedVowIds: (parsed.equippedVowIds ?? def.equippedVowIds).slice(0, 2),
@@ -160,6 +175,16 @@ export class SaveManager {
 
   public setSfxVolume(vol: number): void {
     this.data.sfxVolume = Math.max(0, Math.min(1, vol));
+    this.save();
+  }
+
+  public setGraphicsQuality(quality: GraphicsQuality): void {
+    this.data.graphicsQuality = quality;
+    this.save();
+  }
+
+  public setPostProcessEnabled(enabled: boolean): void {
+    this.data.postProcessEnabled = enabled;
     this.save();
   }
 

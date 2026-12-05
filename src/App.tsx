@@ -162,6 +162,8 @@ export default function App() {
           onAddTestCrystals={() => engineRef.current?.addTestCrystals()}
           onToggleUnlockAll={(enabled) => engineRef.current?.setUnlockAllMissionsDebug(enabled)}
           onVolumeChange={(v) => engineRef.current?.setSfxVolume(v)}
+          onGraphicsQualityChange={(q) => engineRef.current?.setGraphicsQuality(q)}
+          onPostProcessToggle={(enabled) => engineRef.current?.setPostProcessEnabled(enabled)}
           onResetSave={() => engineRef.current?.resetSave()}
         />
       )}

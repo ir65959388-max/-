@@ -188,3 +188,27 @@ test('DpsTracker: ローリング窓・コンボ失効・ピーク', () => {
   t.reset();
   assert.equal(t.getSnapshot(), null);
 });
+
+test('setGraphicsQuality / setPostProcessEnabled: 永続化とフォールバック', () => {
+  const sm = new SaveManager();
+  assert.equal(sm.getData().graphicsQuality, 'high');
+  assert.equal(sm.getData().postProcessEnabled, true);
+
+  sm.setGraphicsQuality('low');
+  sm.setPostProcessEnabled(false);
+
+  const reloaded = new SaveManager();
+  assert.equal(reloaded.getData().graphicsQuality, 'low');
+  assert.equal(reloaded.getData().postProcessEnabled, false);
+
+  reloaded.setGraphicsQuality('medium');
+  reloaded.setPostProcessEnabled(true);
+  const reloaded2 = new SaveManager();
+  assert.equal(reloaded2.getData().graphicsQuality, 'medium');
+  assert.equal(reloaded2.getData().postProcessEnabled, true);
+
+  reloaded2.resetAll();
+  const afterReset = new SaveManager();
+  assert.equal(afterReset.getData().graphicsQuality, 'high');
+  assert.equal(afterReset.getData().postProcessEnabled, true);
+});

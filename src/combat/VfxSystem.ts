@@ -4,6 +4,7 @@ import type { PhysicsAABB } from '../world/PhysicsAABB';
 import type { ProjectileEntity, CreatedObjectEntity, TelegraphHazard, TransientEffect, VfxHostContext } from './vfx/VfxTypes';
 import * as skillVfx from './vfx/SkillVfx';
 import * as irenaVfx from './vfx/IrenaVfx';
+import { ImpactDecalManager } from './vfx/ImpactDecals';
 
 export type { ProjectileEntity, CreatedObjectEntity, TelegraphHazard };
 
@@ -70,10 +71,12 @@ export class VfxSystem {
   private starTex: THREE.CanvasTexture;
   private mistTex: THREE.CanvasTexture;
   private ctx: VfxHostContext;
+  private decals: ImpactDecalManager;
 
   constructor(scene: THREE.Scene, physics: PhysicsAABB) {
     this.scene = scene;
     this.physics = physics;
+    this.decals = new ImpactDecalManager(scene);
     this.starTex = createStarGlintTexture();
     this.mistTex = createSoftMistTexture();
     this.ctx = {
@@ -467,6 +470,10 @@ export class VfxSystem {
   }
 
   public spawnExplosion(pos: THREE.Vector3, colorHex: string, radius: number, duration = 0.55): void {
+    if (radius >= 3.2) {
+      const groundY = this.physics.getGroundHeightAt(pos.x, pos.z, pos.y + 0.8);
+      this.decals.spawnCrater(new THREE.Vector3(pos.x, groundY, pos.z), radius * 0.72, colorHex);
+    }
     const mat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
@@ -576,10 +583,16 @@ export class VfxSystem {
 
   public spawnCraterSlam(pos: THREE.Vector3, primaryHex: string, secondaryHex: string, radius: number): void {
     skillVfx.spawnCraterSlam(this.ctx, pos, primaryHex, secondaryHex, radius);
+    const groundY = this.physics.getGroundHeightAt(pos.x, pos.z, pos.y + 0.8);
+    this.decals.spawnCrater(new THREE.Vector3(pos.x, groundY, pos.z), radius * 0.78, primaryHex);
   }
 
   public spawnSonicThrust(origin: THREE.Vector3, dir: THREE.Vector3, length: number): void {
     skillVfx.spawnSonicThrust(this.ctx, origin, dir, length);
+    const yaw = Math.atan2(dir.x, dir.z);
+    const mid = origin.clone().addScaledVector(dir, Math.min(length * 0.45, 4.5));
+    mid.y = this.physics.getGroundHeightAt(mid.x, mid.z, origin.y + 0.8);
+    this.decals.spawnSlashMark(mid, yaw, Math.min(length * 0.75, 10), '#e2e8f0');
   }
 
   public buildReversalRedMesh(): THREE.Group {
@@ -588,10 +601,16 @@ export class VfxSystem {
 
   public spawnFlamePillar(pos: THREE.Vector3, radius: number): void {
     skillVfx.spawnFlamePillar(this.ctx, pos, radius);
+    const groundY = this.physics.getGroundHeightAt(pos.x, pos.z, pos.y + 0.8);
+    this.decals.spawnCrater(new THREE.Vector3(pos.x, groundY, pos.z), radius * 0.75, '#f97316');
   }
 
   public spawnHollowPurpleCannon(origin: THREE.Vector3, dir: THREE.Vector3, length: number, radius: number): void {
     skillVfx.spawnHollowPurpleCannon(this.ctx, origin, dir, length, radius);
+    const yaw = Math.atan2(dir.x, dir.z);
+    const gougePos = origin.clone().addScaledVector(dir, Math.min(length * 0.32, 11));
+    gougePos.y = this.physics.getGroundHeightAt(gougePos.x, gougePos.z, origin.y + 0.8);
+    this.decals.spawnSlashMark(gougePos, yaw, Math.min(length * 0.48, 18), '#a855f7');
   }
 
   public spawnBlackFlash(pos: THREE.Vector3): void {
@@ -661,6 +680,8 @@ export class VfxSystem {
 
   public spawnDiveSmashVfx(pos: THREE.Vector3, colorHex = '#f5d061'): void {
     irenaVfx.spawnDiveSmashVfx(this.ctx, pos, colorHex);
+    const groundY = this.physics.getGroundHeightAt(pos.x, pos.z, pos.y + 0.8);
+    this.decals.spawnCrater(new THREE.Vector3(pos.x, groundY, pos.z), 3.6, colorHex);
   }
 
   public spawnCreatedSword(
@@ -775,6 +796,7 @@ export class VfxSystem {
   }
 
   public update(dt: number): void {
+    this.decals.update(dt);
     // 1. Transient visual effects
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const ef = this.effects[i];
@@ -895,6 +917,7 @@ export class VfxSystem {
   }
 
   public clearAll(): void {
+    this.decals.clear();
     for (const e of this.effects) removeAndDispose(this.scene, e.obj);
     for (const p of this.projectiles) removeAndDispose(this.scene, p.mesh);
     for (const c of this.createdObjects) this.disposeCreatedObject(c);

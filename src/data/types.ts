@@ -247,6 +247,8 @@ export interface MissionSpec {
 
 export const GRADE_NAMES = ['4級', '3級', '2級', '準1級', '1級', '特級'] as const;
 
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+
 export interface SaveData {
   crystals: number;
   xp: number;
@@ -258,6 +260,8 @@ export interface SaveData {
   charRefinement: Record<string, number>;
   clearedMissionIds: string[];
   sfxVolume: number;
+  graphicsQuality: GraphicsQuality;
+  postProcessEnabled: boolean;
   unlockAllMissionsDebug: boolean;
   missionRecords: Record<string, MissionRecord>;
 }

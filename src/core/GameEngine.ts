@@ -11,6 +11,7 @@ import {
   type CutinEvent,
   type EnemyScreenMarker,
   type FloatingDamageEvent,
+  type GraphicsQuality,
   type HudSnapshot,
   type IrenaWeaponForm,
   type MissionResultState,
@@ -29,6 +30,7 @@ import { PostProcessPipeline } from '../world/PostProcessPipeline';
 import { disposeObject3D, disposeTextureRecord } from './ResourceDisposal';
 import { TobariSystem } from '../world/TobariSystem';
 import { ZaneiSystem } from '../world/ZaneiSystem';
+import { EnvironmentFx } from '../world/EnvironmentFx';
 import { PlayerController } from '../entities/PlayerController';
 import { ShikigamiManager } from '../entities/ShikigamiManager';
 import { EnemyAIManager, type EnemyInstance } from '../entities/EnemyAI';
@@ -83,6 +85,7 @@ export class GameEngine {
   private areaBuilder: AreaBuilder;
   private tobari = new TobariSystem();
   private zanei = new ZaneiSystem();
+  private environmentFx = new EnvironmentFx();
   private vfx: VfxSystem;
   private domain: DomainSystem;
   private player: PlayerController;
@@ -155,6 +158,7 @@ export class GameEngine {
       height,
       this.isSoftwareGl,
     );
+    this.applyGraphicsSettings();
 
     this.textures = createProceduralTextures(this.renderer);
     this.areaBuilder = new AreaBuilder(this.textures);
@@ -218,6 +222,7 @@ export class GameEngine {
     this.domain.clearDomain();
     this.tobari.clear(this.scene);
     this.zanei.clear(this.scene);
+    this.environmentFx.clear(this.scene);
     this.vfx.clearAll();
     this.shikigami.clear();
     this.enemies.clear();
@@ -253,6 +258,12 @@ export class GameEngine {
     this.hubStations = built.hubStations;
     this.domain.captureBaseEnvironment();
     this.postProcess.setAreaMood(true, false);
+    this.environmentFx.setup(
+      this.scene,
+      hubArea.id,
+      hubArea.size,
+      this.saveManager.getData().graphicsQuality,
+    );
 
     this.player.setSpawn(hubArea.spawnPoint);
     this.syncLoadoutToSystems(true);
@@ -281,6 +292,12 @@ export class GameEngine {
     this.currentAreaUpdate = built.update;
     this.domain.captureBaseEnvironment();
     this.postProcess.setAreaMood(area.isHub, area.id === 'shinjuku_showdown');
+    this.environmentFx.setup(
+      this.scene,
+      area.id,
+      area.size,
+      this.saveManager.getData().graphicsQuality,
+    );
 
     this.player.setSpawn(area.spawnPoint);
     this.syncLoadoutToSystems(true);
@@ -377,6 +394,12 @@ export class GameEngine {
     this.hubStations = area.isHub ? built.hubStations : [];
     this.domain.captureBaseEnvironment();
     this.postProcess.setAreaMood(area.isHub, area.id === 'shinjuku_showdown');
+    this.environmentFx.setup(
+      this.scene,
+      area.id,
+      area.size,
+      this.saveManager.getData().graphicsQuality,
+    );
 
     this.player.setSpawn(area.spawnPoint);
     this.syncLoadoutToSystems(true);
@@ -491,8 +514,51 @@ export class GameEngine {
     this.listeners.onSaveUpdate(this.saveManager.getData());
   }
 
+  private applyGraphicsSettings(): void {
+    const save = this.saveManager.getData();
+    const q = save.graphicsQuality;
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    let pixelRatio = 1;
+    let shadows = false;
+    if (q === 'low') {
+      pixelRatio = 1;
+      shadows = false;
+    } else if (q === 'medium') {
+      pixelRatio = this.isSoftwareGl ? 1 : Math.min(dpr, 1.5);
+      shadows = !this.isSoftwareGl;
+    } else {
+      pixelRatio = this.isSoftwareGl ? 1 : Math.min(dpr, 2);
+      shadows = !this.isSoftwareGl;
+    }
+    this.renderer.setPixelRatio(pixelRatio);
+    this.renderer.shadowMap.enabled = shadows;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.handleResize();
+    this.environmentFx.setQuality(this.scene, q);
+    this.postProcess.setUserEnabled(save.postProcessEnabled);
+  }
+
+  public setGraphicsQuality(quality: GraphicsQuality): void {
+    this.audio.unlock();
+    this.audio.playUiClick();
+    this.saveManager.setGraphicsQuality(quality);
+    this.applyGraphicsSettings();
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+    this.emitHudSnapshot();
+  }
+
+  public setPostProcessEnabled(enabled: boolean): void {
+    this.audio.unlock();
+    this.audio.playUiClick();
+    this.saveManager.setPostProcessEnabled(enabled);
+    this.applyGraphicsSettings();
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+    this.emitHudSnapshot();
+  }
+
   public resetSave(): void {
     this.saveManager.resetAll();
+    this.applyGraphicsSettings();
     this.loadHub();
     this.listeners.onSaveUpdate(this.saveManager.getData());
   }
@@ -893,6 +959,7 @@ export class GameEngine {
         this.player.position,
         bossOrNearest ? bossOrNearest.position : null,
       );
+      this.environmentFx.update(dt, this.elapsed, this.player.position);
 
       const combatCbs = {
         onFloatingDamage: (pos: THREE.Vector3, val: number, col: string, label?: string, crit?: boolean) =>

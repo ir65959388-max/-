@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Sword, ScrollText, ShieldAlert, Settings2, Check, Sparkles, Volume2, RotateCcw } from 'lucide-react';
+import { X, Sword, ScrollText, ShieldAlert, Settings2, Check, Sparkles, Volume2, RotateCcw, Monitor } from 'lucide-react';
 import {
   AREAS,
   BINDING_VOWS,
@@ -7,6 +7,7 @@ import {
   CURSED_TOOLS,
   GRADE_NAMES,
   MISSIONS,
+  type GraphicsQuality,
   type SaveData,
 } from '../data';
 
@@ -23,6 +24,8 @@ interface HubMenuModalProps {
   onAddTestCrystals: () => void;
   onToggleUnlockAll: (enabled: boolean) => void;
   onVolumeChange: (v: number) => void;
+  onGraphicsQualityChange: (quality: GraphicsQuality) => void;
+  onPostProcessToggle: (enabled: boolean) => void;
   onResetSave: () => void;
 }
 
@@ -41,6 +44,8 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
   onAddTestCrystals,
   onToggleUnlockAll,
   onVolumeChange,
+  onGraphicsQualityChange,
+  onPostProcessToggle,
   onResetSave,
 }) => {
   const [tab, setTab] = useState<TabId>('missions');
@@ -642,6 +647,64 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
                     <span className="font-mono-num text-xs font-semibold text-amber-200 w-10 text-right">
                       {Math.round(save.sfxVolume * 100)}%
                     </span>
+                  </div>
+                </div>
+
+                <div className="clip-chamfer-sm flex flex-wrap items-center justify-between gap-4 border border-white/10 bg-[#0d1019]/90 px-4 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <Monitor className="h-4 w-4 text-amber-300/80 shrink-0" />
+                    <div>
+                      <div className="text-xs font-semibold text-slate-100">グラフィック品質・ポストプロセス</div>
+                      <div className="text-[11px] text-slate-400">
+                        解像度倍率・影・天候パーティクル密度・Bloom/ビネット演出の切替
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center rounded-sm border border-white/10 bg-[#05060a]/80 p-0.5">
+                      {(
+                        [
+                          { id: 'low', label: '低' },
+                          { id: 'medium', label: '中' },
+                          { id: 'high', label: '高' },
+                        ] as const
+                      ).map((preset) => {
+                        const active = save.graphicsQuality === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            onClick={() => {
+                              onGraphicsQualityChange(preset.id);
+                              flashMsg(`グラフィック品質を「${preset.label}」へ変更しました`);
+                            }}
+                            className={`px-3 py-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                              active
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        const next = !save.postProcessEnabled;
+                        onPostProcessToggle(next);
+                        flashMsg(
+                          next ? 'ポストプロセスを ON にしました' : 'ポストプロセスを OFF にしました',
+                        );
+                      }}
+                      className={`clip-chamfer-sm border px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        save.postProcessEnabled
+                          ? 'border-amber-400/50 bg-amber-500/18 text-amber-200 hover:bg-amber-500/28'
+                          : 'border-white/12 bg-white/[0.04] text-slate-400 hover:bg-white/[0.09] hover:text-slate-200'
+                      }`}
+                    >
+                      ポストプロセス：{save.postProcessEnabled ? 'ON' : 'OFF'}
+                    </button>
                   </div>
                 </div>
 

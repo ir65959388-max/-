@@ -119,15 +119,36 @@ export class SkillExecutor {
         vfx.spawnSparkBurst(impact.clone().add(new THREE.Vector3(0, 1.2, 0)), 18, '#38bdf8', '#ffffff', 11, 3.5, 0.45);
         audio.playHit(true);
         aoeHit(impact, 4.4, baseDmg * 0.55, '逕庭拳・壱', '#38bdf8', { isPhysical: true, stunDuration: 0.45 });
-        // Delayed cursed energy second hit (divergent double-impact!)
-        window.setTimeout(() => {
-          vfx.spawnShockwave(impact.clone().add(new THREE.Vector3(0, 1.3, 0)), '#ef4444', 0.5, 6.4, 0.42, true);
-          vfx.spawnExplosion(impact.clone().add(new THREE.Vector3(0, 1.2, 0)), '#2563eb', 3.6, 0.36);
-          vfx.spawnSparkBurst(impact.clone().add(new THREE.Vector3(0, 1.3, 0)), 26, '#38bdf8', '#ef4444', 15, 4.5, 0.52);
-          player.triggerCameraShake(0.32);
-          audio.playBlackFlash();
-          aoeHit(impact, 5.4, baseDmg * 0.65, '逕庭拳・弐', '#ef4444', { breaksShell: true, isPhysical: true, stunDuration: 0.6 });
-        }, 280);
+        // Delayed cursed energy second hit: 0.38s player-owned telegraph, detonates via onDetonate
+        const markMesh = new THREE.Mesh(
+          new THREE.RingGeometry(1.6, 2.1, 28),
+          new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
+        );
+        markMesh.rotation.x = -Math.PI / 2;
+        markMesh.position.copy(impact).setY(0.08);
+        vfx.spawnHazard({
+          kind: 'world_slash',
+          mesh: markMesh,
+          position: impact.clone(),
+          radius: 5.4,
+          delay: 0.38,
+          duration: 0.5,
+          damage: 0,
+          owner: 'player',
+          onDetonate: () => {
+            const burstPos = impact.clone().add(new THREE.Vector3(0, 1.3, 0));
+            vfx.spawnShockwave(burstPos, '#ef4444', 0.5, 6.8, 0.42, true);
+            vfx.spawnExplosion(burstPos, '#2563eb', 3.6, 0.36);
+            vfx.spawnSparkBurst(burstPos, 30, '#38bdf8', '#ef4444', 15, 4.5, 0.52);
+            player.triggerCameraShake(0.34);
+            audio.playBlackFlash();
+            aoeHit(impact, 5.4, baseDmg * 0.7, '逕庭拳・弐', '#ef4444', {
+              breaksShell: true,
+              isPhysical: true,
+              stunDuration: 0.9,
+            });
+          },
+        });
         break;
       }
 
@@ -138,6 +159,8 @@ export class SkillExecutor {
         vfx.spawnCraterSlam(slamPos, '#dc2626', '#38bdf8', 7.4);
         audio.playExplosion(1.1);
         player.triggerCameraShake(0.5);
+        vfx.spawnShockwave(slamPos.clone().add(new THREE.Vector3(0, 0.4, 0)), '#dc2626', 0.6, 9.6, 0.4, true);
+        vfx.spawnSparkBurst(slamPos.clone().add(new THREE.Vector3(0, 0.9, 0)), 22, '#38bdf8', '#dc2626', 13, 3.8, 0.45);
         aoeHit(slamPos, 7.6, baseDmg, '呪力跳躍撃', '#dc2626', { breaksShell: true, isPhysical: true, stunDuration: 0.9 });
         break;
       }
@@ -150,6 +173,7 @@ export class SkillExecutor {
           vfx.spawnSlashArc(center, player.yaw + i * 0.55, i % 2 === 0 ? '#ef4444' : '#38bdf8', 3.1);
         }
         vfx.spawnSparkBurst(center.clone().add(new THREE.Vector3(0, 1.3, 0)), 24, '#ef4444', '#38bdf8', 14, 3.5, 0.48);
+        vfx.spawnShockwave(center.clone().add(new THREE.Vector3(0, 1.1, 0)), '#38bdf8', 0.5, 7.4, 0.34, true);
         player.triggerCameraShake(0.28);
         audio.playSlash(1.25);
         aoeHit(center, 6.2, baseDmg, '発勁・連撃', '#ef4444', { isPhysical: true, stunDuration: 0.75 });
@@ -179,6 +203,19 @@ export class SkillExecutor {
         const nearby = allTargets
           .filter((e) => e.position.distanceTo(player.position) <= 16)
           .slice(0, 4);
+        const dogCombo = shikigami.hasActiveDivineDog();
+        if (dogCombo) {
+          ctx.onCutin('玉犬・鵺 連携', '式神合体攻撃', '#fde047');
+          for (const e of nearby) {
+            vfx.spawnLightningStrike(e.position.clone(), 28);
+            vfx.spawnSparkBurst(e.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 14, '#fde047', '#ffffff', 10, 3.2, 0.4);
+            ctx.dealDamageToEnemy(e, baseDmg * 0.55, {
+              label: '玉犬×鵺・雷撃',
+              color: '#fde047',
+              stunDuration: 0.9,
+            });
+          }
+        }
         if (nearby.length > 0) {
           for (const e of nearby) {
             vfx.spawnLightningStrike(e.position.clone(), 24);
@@ -201,6 +238,16 @@ export class SkillExecutor {
         const pos = player.position.clone().addScaledVector(forward, 3.0);
         shikigami.spawnRabbitEscape(pos, baseDmg * 0.6);
         player.velocity.addScaledVector(forward, -15);
+        vfx.spawnShockwave(pos.clone().add(new THREE.Vector3(0, 0.8, 0)), '#e2e8f0', 0.5, 8.2, 0.45, true);
+        for (const e of allTargets) {
+          if (e.alive && !e.spec.isDummy && e.position.distanceTo(pos) <= 8.5) {
+            // Disorient: brief stun plus a shove away from the rabbit swarm
+            e.stunTimer = Math.max(e.stunTimer, 0.8);
+            const away = e.position.clone().sub(pos).setY(0);
+            if (away.lengthSq() > 0.01) e.position.addScaledVector(away.normalize(), 1.4);
+            vfx.spawnSparkBurst(e.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 8, '#f8fafc', '#93c5fd', 6, 2.0, 0.4);
+          }
+        }
         vfx.spawnMagicSigil(pos, 4.2, '#e2e8f0', 0.65, false);
         vfx.spawnSparkBurst(pos.clone().add(new THREE.Vector3(0, 0.8, 0)), 22, '#f8fafc', '#93c5fd', 10, 4.5, 0.55);
         audio.playDash();
@@ -279,6 +326,17 @@ export class SkillExecutor {
           trailColor: '#ef4444',
           label: '術式反転「赫」',
           onExpire: (pos) => {
+            vfx.spawnShockwave(pos.clone().add(new THREE.Vector3(0, 0.6, 0)), '#ef4444', 0.8, 12.0, 0.45, true);
+            for (const e of enemies.getAllTargets()) {
+              if (!e.alive || e.spec.isDummy) continue;
+              const dist = e.position.distanceTo(pos);
+              if (dist <= 9.5) {
+                const blast = e.position.clone().sub(pos).setY(0);
+                if (blast.lengthSq() < 0.01) blast.copy(aimDir).setY(0);
+                e.position.addScaledVector(blast.normalize(), 3.2);
+                enemies.launchEnemy(e, 15, 0.5);
+              }
+            }
             vfx.spawnExplosion(pos, '#ef4444', 9.2, 0.65);
             vfx.spawnDebrisBurst(pos, 12, '#1f2937', '#ef4444', 14, 0.9);
             vfx.spawnSparkBurst(pos, 26, '#ef4444', '#ffffff', 16, 4.0, 0.62);
@@ -295,6 +353,9 @@ export class SkillExecutor {
         ctx.onCutin('順転と反転の衝突', '虚式「茈」', '#a855f7');
         vfx.spawnHollowPurpleCannon(origin, aimDir, 46, 3.2);
         vfx.spawnMagicSigil(origin.clone().addScaledVector(aimDir, 2), 4.6, '#c084fc', 0.8, true);
+        for (const d of [8, 20, 33]) {
+          vfx.spawnSpatialCrack(origin.clone().addScaledVector(aimDir, d), 3.4 - d * 0.02, '#c084fc');
+        }
         player.triggerCameraShake(0.7);
         audio.playExplosion(1.4);
         lineHit(origin, aimDir, 46, 3.8, baseDmg, '虚式「茈」', '#c084fc', {
@@ -307,8 +368,9 @@ export class SkillExecutor {
 
       // ================== 4. RYOMEN SUKUNA ==================
       case 'dismantle': {
-        for (let i = -1; i <= 1; i++) {
-          const d = aimDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), i * 0.14);
+        for (let i = -2; i <= 2; i++) {
+          const d = aimDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), i * 0.13);
+          d.applyAxisAngle(forward.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(), (i % 2 === 0 ? 1 : -1) * 0.05);
           const bladeGroup = new THREE.Group();
           const outerBlade = new THREE.Mesh(
             new THREE.BoxGeometry(3.4, 0.16, 0.65),
@@ -327,7 +389,7 @@ export class SkillExecutor {
             position: origin.clone(),
             velocity: d.multiplyScalar(46),
             radius: 1.8,
-            damage: baseDmg * 0.62,
+            damage: baseDmg * 0.5,
             life: 1.15,
             piercing: true,
             color: '#ef4444',
@@ -358,7 +420,9 @@ export class SkillExecutor {
         for (const e of allTargets) {
           if (e.position.distanceTo(targetPos) <= 7.6) {
             const pctBonus = e.spec.isDummy ? 0 : Math.min(950, e.maxHp * 0.085);
-            ctx.dealDamageToEnemy(e, baseDmg + pctBonus, {
+            const executeBonus =
+              !e.spec.isDummy && (e.shellIntact || e.hp / Math.max(1, e.maxHp) > 0.7) ? baseDmg * 0.35 : 0;
+            ctx.dealDamageToEnemy(e, baseDmg + pctBonus + executeBonus, {
               label: '捌',
               color: '#dc2626',
               ignoreDefense: true,
@@ -401,6 +465,8 @@ export class SkillExecutor {
           label: '竈「開」',
           onExpire: (pos) => {
             vfx.spawnFlamePillar(pos.clone().setY(Math.max(0, pos.y - 1)), 10.5);
+            vfx.spawnShockwave(pos.clone().setY(Math.max(0.3, pos.y - 0.6)), '#f97316', 0.8, 14.0, 0.5, true);
+            vfx.spawnSparkBurst(pos.clone(), 28, '#fb923c', '#fef08a', 15, 4.2, 0.6);
             audio.playExplosion(1.4);
             player.triggerCameraShake(0.65);
             aoeHit(pos, 11.0, baseDmg * 0.65, '竈「開」爆炎', '#fb923c', { breaksShell: true, ignoreDefense: true });
@@ -422,6 +488,17 @@ export class SkillExecutor {
         audio.playHit(true);
         player.triggerCameraShake(0.4);
         aoeHit(center, 6.4, baseDmg, '游雲・烈撃', '#ef4444', { isPhysical: true, breaksShell: true, stunDuration: 0.85 });
+        for (const e of allTargets) {
+          if (e.alive && !e.spec.isDummy && e.position.distanceTo(center) <= 6.4 + e.spec.scale) {
+            enemies.launchEnemy(e, 13, 0.6);
+            ctx.dealDamageToEnemy(e, baseDmg * 0.3, {
+              label: '游雲・追撃',
+              color: '#f8fafc',
+              isPhysical: true,
+              stunDuration: 0.6,
+            });
+          }
+        }
         break;
       }
 
@@ -437,7 +514,14 @@ export class SkillExecutor {
           ctx.domain.shatterEnemyDomain(hitPos, audio, vfx);
           ctx.onCutin('特級呪具・天逆鉾', '敵領域の術式核を強制破壊！', '#a855f7');
         }
-        lineHit(origin, forward, 10.5, 2.5, baseDmg, '天逆鉾・強制解除', '#c084fc', {
+        const domainBonus = ctx.domain.activeDomain?.owner === 'enemy' ? 1.45 : 1.0;
+        for (const e of allTargets) {
+          if (e.alive && e.shellIntact) {
+            const seg = e.position.clone().sub(player.position);
+            if (seg.dot(forward) > -1 && seg.length() <= 12) e.shellIntact = false;
+          }
+        }
+        lineHit(origin, forward, 10.5, 2.5, baseDmg * domainBonus, '天逆鉾・強制解除', '#c084fc', {
           breaksShell: true,
           ignoreDefense: true,
           stunDuration: 1.4,
@@ -453,6 +537,14 @@ export class SkillExecutor {
             vfx.spawnBeam(origin, toEnemy.clone().normalize(), dist, 0.2, '#f8fafc', '#7e22ce', 0.38);
             vfx.spawnSparkBurst(ctx.lockedEnemy.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 18, '#a855f7', '#ffffff', 11, 3.0, 0.45);
             player.position.addScaledVector(toEnemy.normalize(), Math.max(0, dist - 2.6));
+          }
+          // Mid-range chain drags other nearby enemies toward the lunge point
+          for (const e of allTargets) {
+            if (e === ctx.lockedEnemy || e.spec.isDummy || !e.alive) continue;
+            const d2 = e.position.distanceTo(ctx.lockedEnemy.position);
+            if (d2 > 2.5 && d2 <= 9) {
+              e.position.lerp(ctx.lockedEnemy.position.clone().setY(e.position.y), 0.5);
+            }
           }
           ctx.dealDamageToEnemy(ctx.lockedEnemy, baseDmg, {
             label: '万里ノ鎖・強襲',

@@ -29,6 +29,10 @@ export class ShikigamiManager {
     this.scene = scene;
   }
 
+  public hasActiveDivineDog(): boolean {
+    return this.units.some((u) => u.kind === 'divine_dog' && u.life > 0);
+  }
+
   public getTauntPosition(): THREE.Vector3 | null {
     for (const u of this.units) {
       if (u.tauntsEnemies) return u.position;

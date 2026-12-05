@@ -130,6 +130,8 @@ export default function App() {
           onRestoreVitals={() => engineRef.current?.restorePlayerVitalsSandbox()}
           onSpawnEnemy={(id) => engineRef.current?.spawnSandboxEnemy(id)}
           onClearEnemies={() => engineRef.current?.clearSandboxEnemies()}
+          onResetDummyDps={() => engineRef.current?.resetDummyDps()}
+          onSpawnBossRush={() => engineRef.current?.spawnBossRushPresetSandbox()}
           onSwitchArea={(areaId) => {
             engineRef.current?.loadFreeBattleArea(areaId);
             closeSandbox();
@@ -160,6 +162,8 @@ export default function App() {
           onAddTestCrystals={() => engineRef.current?.addTestCrystals()}
           onToggleUnlockAll={(enabled) => engineRef.current?.setUnlockAllMissionsDebug(enabled)}
           onVolumeChange={(v) => engineRef.current?.setSfxVolume(v)}
+          onGraphicsQualityChange={(q) => engineRef.current?.setGraphicsQuality(q)}
+          onPostProcessToggle={(enabled) => engineRef.current?.setPostProcessEnabled(enabled)}
           onResetSave={() => engineRef.current?.resetSave()}
         />
       )}

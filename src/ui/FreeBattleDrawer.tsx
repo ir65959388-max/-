@@ -13,6 +13,8 @@ interface FreeBattleDrawerProps {
   onSpawnEnemy: (enemyId: string) => void;
   onClearEnemies: () => void;
   onSwitchArea: (areaId: string) => void;
+  onResetDummyDps: () => void;
+  onSpawnBossRush: () => void;
 }
 
 export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
@@ -26,6 +28,8 @@ export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
   onSpawnEnemy,
   onClearEnemies,
   onSwitchArea,
+  onResetDummyDps,
+  onSpawnBossRush,
 }) => {
   if (!open) return null;
 
@@ -143,6 +147,21 @@ export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
             >
               <Trash2 className="h-3 w-3" />
               <span>全消去</span>
+            </button>
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <button
+              onClick={onSpawnBossRush}
+              className="clip-chamfer-sm border border-amber-400/40 bg-[#14110a]/90 px-2.5 py-2 text-[11px] font-bold text-amber-200 hover:bg-[#1d180d] transition-colors cursor-pointer"
+            >
+              特級災厄セット召喚
+            </button>
+            <button
+              onClick={onResetDummyDps}
+              className="clip-chamfer-sm border border-white/15 bg-[#0b0e16]/90 px-2.5 py-2 text-[11px] font-semibold text-slate-200 hover:border-white/30 hover:bg-[#121622] transition-colors cursor-pointer"
+            >
+              DPS計測リセット
             </button>
           </div>
 

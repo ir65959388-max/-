@@ -483,6 +483,17 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <span>
               残存呪霊 <strong className="font-mono-num text-white">{hud.remainingEnemies}</strong>
             </span>
+            {hud.waveInfo && (
+              <>
+                <span className="opacity-35" aria-hidden="true">·</span>
+                <span className="flex items-center gap-1.5 border border-amber-400/45 bg-black/40 px-2 py-0.5 font-semibold text-amber-200">
+                  <span className="font-mono-num">
+                    WAVE {hud.waveInfo.current}/{hud.waveInfo.total}
+                  </span>
+                  <span className="font-serif-jp text-slate-300">{hud.waveInfo.label}</span>
+                </span>
+              </>
+            )}
             <span className="opacity-35" aria-hidden="true">·</span>
             <span className="text-slate-400">V 残穢追跡</span>
           </div>
@@ -539,6 +550,41 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             </span>
           </div>
           <div className="mt-1 ml-auto h-[2px] w-16 bg-gradient-to-l from-amber-300/90 to-transparent" />
+        </div>
+      )}
+
+      {/* Training Dummy DPS Telemetry */}
+      {hud.dummyDps && !menuOpen && !sandboxOpen && !hud.missionResult && (
+        <div className="pointer-events-none fixed top-48 right-6 w-44 border border-amber-400/25 bg-[#07080d]/80 px-3 py-2 backdrop-blur-sm">
+          <div className="font-serif-jp text-[11px] font-bold tracking-widest text-amber-200">
+            訓練カカシ DPS
+          </div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-mono-num text-xl font-extrabold leading-none text-white">
+              {Math.round(hud.dummyDps.dps).toLocaleString()}
+            </span>
+            <span className="font-mono-num text-[9px] tracking-widest text-slate-400">DPS</span>
+          </div>
+          <div className="mt-1.5 grid grid-cols-3 gap-1 text-[9px] text-slate-400">
+            <div>
+              <div>連撃</div>
+              <div className="font-mono-num text-[11px] font-semibold text-slate-200">
+                {Math.round(hud.dummyDps.comboDamage).toLocaleString()}
+              </div>
+            </div>
+            <div>
+              <div>最大</div>
+              <div className="font-mono-num text-[11px] font-semibold text-amber-300">
+                {Math.round(hud.dummyDps.peakDps).toLocaleString()}
+              </div>
+            </div>
+            <div>
+              <div>被弾数</div>
+              <div className="font-mono-num text-[11px] font-semibold text-slate-200">
+                {hud.dummyDps.hits}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

@@ -204,6 +204,31 @@ export interface MissionSpawnSpec {
   pos: [number, number, number];
 }
 
+export interface MissionWaveSpec {
+  label: string;
+  enemies: { enemyId: string; pos: [number, number, number] }[];
+  boss?: { enemyId: string; pos: [number, number, number] };
+}
+
+export interface MissionRecord {
+  bestRank: MissionRank;
+  bestTimeSec: number;
+  clears: number;
+}
+
+export interface DummyDpsSnapshot {
+  dps: number;
+  comboDamage: number;
+  peakDps: number;
+  hits: number;
+}
+
+export interface WaveStatusHud {
+  current: number;
+  total: number;
+  label: string;
+}
+
 export interface MissionSpec {
   id: string;
   title: string;
@@ -213,6 +238,7 @@ export interface MissionSpec {
   summary: string;
   enemies: MissionSpawnSpec[];
   boss: MissionSpawnSpec;
+  waves?: MissionWaveSpec[];
   rewardCrystals: number;
   rewardXp: number;
   dropToolId?: string;
@@ -220,6 +246,8 @@ export interface MissionSpec {
 }
 
 export const GRADE_NAMES = ['4級', '3級', '2級', '準1級', '1級', '特級'] as const;
+
+export type GraphicsQuality = 'low' | 'medium' | 'high';
 
 export interface SaveData {
   crystals: number;
@@ -232,7 +260,10 @@ export interface SaveData {
   charRefinement: Record<string, number>;
   clearedMissionIds: string[];
   sfxVolume: number;
+  graphicsQuality: GraphicsQuality;
+  postProcessEnabled: boolean;
   unlockAllMissionsDebug: boolean;
+  missionRecords: Record<string, MissionRecord>;
 }
 
 export interface FloatingDamageEvent {
@@ -396,6 +427,8 @@ export interface HudSnapshot {
   missionTimer: number;
   missionTimeLimit: number | null;
   remainingEnemies: number;
+  waveInfo: WaveStatusHud | null;
+  dummyDps: DummyDpsSnapshot | null;
   lockedTargetName: string | null;
   lockedTargetScreen: { x: number; y: number; visible: boolean };
   enemyMarkers: EnemyScreenMarker[];

@@ -58,6 +58,7 @@ export class PlayerController {
   private scene: THREE.Scene;
   private wingFlapCooldown = 0;
   private wallKickCooldown = 0;
+  private parkourMomentumTimer = 0;
   private walkCycle = 0;
   private camShakeIntensity = 0;
   private camImpulse = new THREE.Vector2();
@@ -81,6 +82,10 @@ export class PlayerController {
     this.rig = buildPlayerModel(charSpec.id, shadowTex, isSoftwareGl);
     this.scene.add(this.rig.root);
     this.airJumpsLeft = charSpec.maxAirJumps;
+  }
+
+  public isParkourBoostActive(): boolean {
+    return this.parkourMomentumTimer > 0;
   }
 
   public setCharacter(charSpec: CharacterSpec): void {
@@ -255,6 +260,7 @@ export class PlayerController {
     }
     if (this.dodgeInvulnTimer > 0) this.dodgeInvulnTimer = Math.max(0, this.dodgeInvulnTimer - dt);
     if (this.wallKickCooldown > 0) this.wallKickCooldown = Math.max(0, this.wallKickCooldown - dt);
+    if (this.parkourMomentumTimer > 0) this.parkourMomentumTimer = Math.max(0, this.parkourMomentumTimer - dt);
     if (this.wingFlapCooldown > 0) this.wingFlapCooldown = Math.max(0, this.wingFlapCooldown - dt);
     if (this.airSuspendTimer > 0) this.airSuspendTimer = Math.max(0, this.airSuspendTimer - dt);
     if (this.fovBoostTimer > 0) this.fovBoostTimer = Math.max(0, this.fovBoostTimer - dt);
@@ -267,6 +273,7 @@ export class PlayerController {
         if (dashCeCost > 0) spendCe(dashCeCost);
         this.dashTimer = isIrena ? 0.22 : 0.24;
         this.dodgeInvulnTimer = isIrena ? 0.36 : 0.34;
+        if (this.charSpec.flightType === 'parkour_master') this.parkourMomentumTimer = 1.1;
         this.diveAttackActive = false;
 
         if (isIrena && (!this.grounded || this.flightActive || Math.abs(this.camPitch) > 0.22)) {
@@ -380,6 +387,7 @@ export class PlayerController {
           this.velocity.x = wallNorm.x * 14 * kickBoost;
           this.velocity.z = wallNorm.z * 14 * kickBoost;
           this.wallKickCooldown = 0.28;
+          if (this.charSpec.flightType === 'parkour_master') this.parkourMomentumTimer = 1.4;
           this.airJumpsLeft = Math.max(1, this.airJumpsLeft);
           audio.playJump(true);
         } else if (this.charSpec.flightType === 'creation_wings') {

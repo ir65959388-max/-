@@ -19,9 +19,9 @@
 ## 4. 主要ディレクトリ
 - `src/data/`：全データ定義JSON（キャラ・敵・エリア・任務・呪具・縛り）と `types.ts`
 - `src/core/`：`GameEngine.ts` / `InputManager.ts` / `SaveManager.ts` / `AudioSynth.ts` / `ResourceDisposal.ts`
-- `src/world/`：`AreaBuilder.ts` / `StageArchitecture.ts` / `ProceduralTextures.ts` / `PhysicsAABB.ts` / `PostProcessPipeline.ts` / `TobariSystem.ts` / `ZaneiSystem.ts`
-- `src/combat/`：`CombatSystem.ts` / `CombatMetrics.ts` / `SkillExecutor.ts` / `DomainSystem.ts` / `DomainVisuals.ts` / `VfxSystem.ts`
-- `src/entities/`：`PlayerController.ts` / `EnemyAI.ts` / `CharacterModels.ts` / `ShikigamiManager.ts`
+- `src/world/`：`AreaBuilder.ts` / `StageArchitecture.ts`（`architecture/`） / `EnvironmentFx.ts` / `ProceduralTextures.ts` / `PhysicsAABB.ts` / `PostProcessPipeline.ts` / `TobariSystem.ts` / `ZaneiSystem.ts`
+- `src/combat/`：`CombatSystem.ts` / `CombatMetrics.ts` / `DpsTracker.ts` / `SkillExecutor.ts` / `DomainSystem.ts` / `DomainVisuals.ts` / `VfxSystem.ts`（`vfx/`）
+- `src/entities/`：`PlayerController.ts` / `EnemyAI.ts` / `CharacterModels.ts`（`models/`） / `ShikigamiManager.ts`
 - `src/ui/`：`HudOverlay.tsx` / `TacticalCompass.tsx` / `MissionResultModal.tsx` / `HubMenuModal.tsx` / `FreeBattleDrawer.tsx`
 - `tests/` / `docs/`：`tsx --test` 向けロジックテスト一式と引き継ぎドキュメント（`docs/PROJECT_MEMORY.md`）
 

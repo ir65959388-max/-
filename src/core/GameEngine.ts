@@ -11,10 +11,12 @@ import {
   type CutinEvent,
   type EnemyScreenMarker,
   type FloatingDamageEvent,
+  type GraphicsQuality,
   type HudSnapshot,
   type IrenaWeaponForm,
   type MissionResultState,
   type MissionSpec,
+  type MissionWaveSpec,
   type SandboxState,
   type SaveData,
 } from '../data';
@@ -28,12 +30,14 @@ import { PostProcessPipeline } from '../world/PostProcessPipeline';
 import { disposeObject3D, disposeTextureRecord } from './ResourceDisposal';
 import { TobariSystem } from '../world/TobariSystem';
 import { ZaneiSystem } from '../world/ZaneiSystem';
+import { EnvironmentFx } from '../world/EnvironmentFx';
 import { PlayerController } from '../entities/PlayerController';
 import { ShikigamiManager } from '../entities/ShikigamiManager';
 import { EnemyAIManager, type EnemyInstance } from '../entities/EnemyAI';
 import { VfxSystem } from '../combat/VfxSystem';
 import { DomainSystem } from '../combat/DomainSystem';
 import { CombatSystem } from '../combat/CombatSystem';
+import { DpsTracker } from '../combat/DpsTracker';
 
 export interface EngineListeners {
   onHudUpdate: (snapshot: HudSnapshot) => void;
@@ -81,6 +85,7 @@ export class GameEngine {
   private areaBuilder: AreaBuilder;
   private tobari = new TobariSystem();
   private zanei = new ZaneiSystem();
+  private environmentFx = new EnvironmentFx();
   private vfx: VfxSystem;
   private domain: DomainSystem;
   private player: PlayerController;
@@ -105,6 +110,8 @@ export class GameEngine {
   private destroyed = false;
   private menuOpen = false;
   private elapsed = 0;
+  private activeWaveIndex = 0;
+  private readonly dpsTracker = new DpsTracker();
   private slowMoTimer = 0;
   private slowMoScale = 1.0;
   private damageFlashAlpha = 0;
@@ -151,6 +158,7 @@ export class GameEngine {
       height,
       this.isSoftwareGl,
     );
+    this.applyGraphicsSettings();
 
     this.textures = createProceduralTextures(this.renderer);
     this.areaBuilder = new AreaBuilder(this.textures);
@@ -158,6 +166,7 @@ export class GameEngine {
     this.domain = new DomainSystem(this.scene, this.textures);
     this.shikigami = new ShikigamiManager(this.scene);
     this.enemies = new EnemyAIManager(this.scene, this.textures.contactShadow, this.isSoftwareGl);
+    this.hookDummyDamage();
 
     const saveData = this.saveManager.getData();
     this.audio.setVolume(saveData.sfxVolume);
@@ -213,9 +222,12 @@ export class GameEngine {
     this.domain.clearDomain();
     this.tobari.clear(this.scene);
     this.zanei.clear(this.scene);
+    this.environmentFx.clear(this.scene);
     this.vfx.clearAll();
     this.shikigami.clear();
     this.enemies.clear();
+    this.activeWaveIndex = 0;
+    this.dpsTracker.reset();
     this.lockedEnemyId = null;
     this.currentAreaUpdate = null;
     this.slowMoTimer = 0;
@@ -246,6 +258,12 @@ export class GameEngine {
     this.hubStations = built.hubStations;
     this.domain.captureBaseEnvironment();
     this.postProcess.setAreaMood(true, false);
+    this.environmentFx.setup(
+      this.scene,
+      hubArea.id,
+      hubArea.size,
+      this.saveManager.getData().graphicsQuality,
+    );
 
     this.player.setSpawn(hubArea.spawnPoint);
     this.syncLoadoutToSystems(true);
@@ -274,6 +292,12 @@ export class GameEngine {
     this.currentAreaUpdate = built.update;
     this.domain.captureBaseEnvironment();
     this.postProcess.setAreaMood(area.isHub, area.id === 'shinjuku_showdown');
+    this.environmentFx.setup(
+      this.scene,
+      area.id,
+      area.size,
+      this.saveManager.getData().graphicsQuality,
+    );
 
     this.player.setSpawn(area.spawnPoint);
     this.syncLoadoutToSystems(true);
@@ -284,14 +308,71 @@ export class GameEngine {
     this.audio.playTobariDrop();
 
     // Spawn mission curses & Special Grade Boss
-    for (const sp of mission.enemies) {
-      this.enemies.spawn(sp.enemyId, sp.pos);
+    const firstWave = mission.waves && mission.waves.length > 0 ? mission.waves[0] : null;
+    if (firstWave) {
+      this.spawnWave(firstWave);
+    } else {
+      for (const sp of mission.enemies) {
+        this.enemies.spawn(sp.enemyId, sp.pos);
+      }
+      this.enemies.spawn(mission.boss.enemyId, mission.boss.pos);
     }
-    this.enemies.spawn(mission.boss.enemyId, mission.boss.pos);
 
     this.setMenuOpen(false);
     this.combat.sandbox.enabled = false;
     this.emitCutin('闇より出でて闇より黒く', `帳降下 — ${area.name}`, '#a855f7');
+    if (firstWave && mission.waves) {
+      this.emitCutin(`WAVE 1 / ${mission.waves.length}`, firstWave.label, '#f5d061');
+    }
+    this.emitHudSnapshot();
+  }
+
+  private spawnWave(wave: MissionWaveSpec): void {
+    for (const sp of wave.enemies) {
+      this.enemies.spawn(sp.enemyId, sp.pos);
+    }
+    if (wave.boss) {
+      this.enemies.spawn(wave.boss.enemyId, wave.boss.pos);
+    }
+  }
+
+  /** Observe damage dealt to the immortal training dummy (its HP never changes) and feed the DPS tracker. */
+  private hookDummyDamage(): void {
+    const original = this.enemies.applyDamage.bind(this.enemies);
+    this.enemies.applyDamage = (enemy, rawDamage, options, audio, vfx, onCutin) => {
+      const res = original(enemy, rawDamage, options, audio, vfx, onCutin);
+      if (enemy.spec.isDummy) {
+        this.dpsTracker.recordHit(res.dealt, this.elapsed);
+      }
+      return res;
+    };
+  }
+
+  public resetDummyDps(): void {
+    this.dpsTracker.reset();
+    this.audio.playUiClick();
+    this.emitHudSnapshot();
+  }
+
+  public spawnBossRushPresetSandbox(): void {
+    this.audio.unlock();
+    this.combat.sandbox.enabled = true;
+    const fwd = this.player.getForwardVector();
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const offsets: { id: string; forward: number; side: number }[] = [
+      { id: 'hanami', forward: 13, side: -10 },
+      { id: 'jogo', forward: 16, side: 0 },
+      { id: 'mahito', forward: 13, side: 10 },
+    ];
+    const groundY = Math.max(0, this.player.position.y);
+    for (const o of offsets) {
+      const spec = getEnemyById(o.id);
+      const pos = this.player.position.clone().addScaledVector(fwd, o.forward).addScaledVector(right, o.side);
+      const inst = this.enemies.spawn(o.id, [pos.x, groundY, pos.z]);
+      this.vfx.spawnMagicSigil(inst.position.clone(), 4.8, spec.accentColor, 0.75, false);
+    }
+    this.audio.playSkillCast(0.72);
+    this.emitCutin('フリーバトル召喚', '特級三連 — 花御・漏瑚・真人', '#ef4444');
     this.emitHudSnapshot();
   }
 
@@ -313,6 +394,12 @@ export class GameEngine {
     this.hubStations = area.isHub ? built.hubStations : [];
     this.domain.captureBaseEnvironment();
     this.postProcess.setAreaMood(area.isHub, area.id === 'shinjuku_showdown');
+    this.environmentFx.setup(
+      this.scene,
+      area.id,
+      area.size,
+      this.saveManager.getData().graphicsQuality,
+    );
 
     this.player.setSpawn(area.spawnPoint);
     this.syncLoadoutToSystems(true);
@@ -427,8 +514,51 @@ export class GameEngine {
     this.listeners.onSaveUpdate(this.saveManager.getData());
   }
 
+  private applyGraphicsSettings(): void {
+    const save = this.saveManager.getData();
+    const q = save.graphicsQuality;
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    let pixelRatio = 1;
+    let shadows = false;
+    if (q === 'low') {
+      pixelRatio = 1;
+      shadows = false;
+    } else if (q === 'medium') {
+      pixelRatio = this.isSoftwareGl ? 1 : Math.min(dpr, 1.5);
+      shadows = !this.isSoftwareGl;
+    } else {
+      pixelRatio = this.isSoftwareGl ? 1 : Math.min(dpr, 2);
+      shadows = !this.isSoftwareGl;
+    }
+    this.renderer.setPixelRatio(pixelRatio);
+    this.renderer.shadowMap.enabled = shadows;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.handleResize();
+    this.environmentFx.setQuality(this.scene, q);
+    this.postProcess.setUserEnabled(save.postProcessEnabled);
+  }
+
+  public setGraphicsQuality(quality: GraphicsQuality): void {
+    this.audio.unlock();
+    this.audio.playUiClick();
+    this.saveManager.setGraphicsQuality(quality);
+    this.applyGraphicsSettings();
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+    this.emitHudSnapshot();
+  }
+
+  public setPostProcessEnabled(enabled: boolean): void {
+    this.audio.unlock();
+    this.audio.playUiClick();
+    this.saveManager.setPostProcessEnabled(enabled);
+    this.applyGraphicsSettings();
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+    this.emitHudSnapshot();
+  }
+
   public resetSave(): void {
     this.saveManager.resetAll();
+    this.applyGraphicsSettings();
     this.loadHub();
     this.listeners.onSaveUpdate(this.saveManager.getData());
   }
@@ -628,6 +758,8 @@ export class GameEngine {
           xp,
           dropToolId: this.activeMission.dropToolId,
           unlocksGradeIndex: this.activeMission.unlocksGradeIndex,
+          rank: evalRank.rank,
+          elapsedSec: this.missionTimer,
         });
         this.missionResult = {
           victory: true,
@@ -827,6 +959,7 @@ export class GameEngine {
         this.player.position,
         bossOrNearest ? bossOrNearest.position : null,
       );
+      this.environmentFx.update(dt, this.elapsed, this.player.position);
 
       const combatCbs = {
         onFloatingDamage: (pos: THREE.Vector3, val: number, col: string, label?: string, crit?: boolean) =>
@@ -1032,8 +1165,20 @@ export class GameEngine {
 
       // Check Mission Victory (all combat enemies including boss defeated)
       if (this.mode === 'mission' && this.enemies.getAliveCombatEnemies().length === 0) {
-        this.completeMission(true);
+        const mission = this.activeMission;
+        if (mission && mission.waves && this.activeWaveIndex + 1 < mission.waves.length) {
+          this.activeWaveIndex += 1;
+          const wave = mission.waves[this.activeWaveIndex];
+          this.combat.hp = Math.min(this.combat.maxHp, this.combat.hp + this.combat.maxHp * 0.25);
+          this.combat.ce = Math.min(this.combat.maxCe, this.combat.ce + this.combat.maxCe * 0.4);
+          this.spawnWave(wave);
+          this.audio.playRctBurst();
+          this.emitCutin(`WAVE ${this.activeWaveIndex + 1} / ${mission.waves.length}`, wave.label, '#f5d061');
+        } else {
+          this.completeMission(true);
+        }
       }
+      this.dpsTracker.update(this.elapsed);
     }
 
     this.updatePostProcessFx(rawDt);
@@ -1284,6 +1429,15 @@ export class GameEngine {
       missionTimer: Math.floor(this.missionTimer),
       missionTimeLimit: this.combat.getMissionTimeLimit(),
       remainingEnemies: combatEnemies.length,
+      waveInfo:
+        this.mode === 'mission' && this.activeMission?.waves && this.activeMission.waves.length > 0
+          ? {
+              current: this.activeWaveIndex + 1,
+              total: this.activeMission.waves.length,
+              label: this.activeMission.waves[this.activeWaveIndex]?.label ?? '',
+            }
+          : null,
+      dummyDps: this.dpsTracker.getSnapshot(),
       lockedTargetName: locked ? locked.displayName : null,
       lockedTargetScreen: lockedScreen,
       enemyMarkers,

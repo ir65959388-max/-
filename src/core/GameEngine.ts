@@ -23,6 +23,7 @@ import { createProceduralTextures, type ProceduralTextureSet } from '../world/Pr
 import { PhysicsAABB } from '../world/PhysicsAABB';
 import { AreaBuilder, type HubStation } from '../world/AreaBuilder';
 import { PostProcessPipeline } from '../world/PostProcessPipeline';
+import { disposeObject3D, disposeTextureRecord } from './ResourceDisposal';
 import { TobariSystem } from '../world/TobariSystem';
 import { ZaneiSystem } from '../world/ZaneiSystem';
 import { PlayerController } from '../entities/PlayerController';
@@ -209,32 +210,7 @@ export class GameEngine {
     this.lockedEnemyId = null;
     this.currentAreaUpdate = null;
     if (this.currentAreaRoot) {
-      const disposedGeos = new Set<THREE.BufferGeometry>();
-      const disposedMats = new Set<THREE.Material>();
-      this.currentAreaRoot.traverse((obj) => {
-        if (
-          (obj as THREE.Mesh).isMesh ||
-          (obj as THREE.Points).isPoints ||
-          (obj as THREE.Line).isLine
-        ) {
-          const renderable = obj as THREE.Mesh;
-          if (renderable.geometry && !disposedGeos.has(renderable.geometry)) {
-            disposedGeos.add(renderable.geometry);
-            renderable.geometry.dispose();
-          }
-          if (Array.isArray(renderable.material)) {
-            for (const m of renderable.material) {
-              if (m && !disposedMats.has(m)) {
-                disposedMats.add(m);
-                m.dispose();
-              }
-            }
-          } else if (renderable.material && !disposedMats.has(renderable.material)) {
-            disposedMats.add(renderable.material);
-            renderable.material.dispose();
-          }
-        }
-      });
+      disposeObject3D(this.currentAreaRoot);
       this.scene.remove(this.currentAreaRoot);
       this.currentAreaRoot = null;
     }
@@ -1116,6 +1092,12 @@ export class GameEngine {
     window.removeEventListener('resize', this.handleResize);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.clearCurrentArea();
+    this.player.dispose();
+    this.vfx.dispose();
+    this.domain.dispose();
+    this.enemies.clear();
+    this.shikigami.clear();
+    disposeTextureRecord(this.textures as unknown as Record<string, THREE.Texture>);
     this.postProcess.dispose();
     if (this.scene.environment) {
       this.scene.environment.dispose();

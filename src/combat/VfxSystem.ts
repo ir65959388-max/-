@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { removeAndDispose } from '../core/ResourceDisposal';
 import type { PhysicsAABB } from '../world/PhysicsAABB';
 
 interface TransientEffect {
@@ -1966,7 +1967,7 @@ export class VfxSystem {
   }
 
   private disposeCreatedObject(obj: CreatedObjectEntity): void {
-    this.scene.remove(obj.mesh);
+    removeAndDispose(this.scene, obj.mesh);
     if (obj.aabbId) {
       this.physics.removeBoxById(obj.aabbId);
     }
@@ -2004,7 +2005,7 @@ export class VfxSystem {
       const ef = this.effects[i];
       ef.life -= dt;
       if (ef.life <= 0) {
-        this.scene.remove(ef.obj);
+        removeAndDispose(this.scene, ef.obj);
         this.effects.splice(i, 1);
       } else {
         const t = 1 - ef.life / ef.maxLife;
@@ -2041,7 +2042,7 @@ export class VfxSystem {
 
       if (p.life <= 0 || p.position.y < -2) {
         p.onExpire?.(p.position);
-        this.scene.remove(p.mesh);
+        removeAndDispose(this.scene, p.mesh);
         this.projectiles.splice(i, 1);
       }
     }
@@ -2070,8 +2071,8 @@ export class VfxSystem {
         h.meteorMesh.rotation.z += dt * 1.5;
       }
       if (h.elapsed >= h.delay + h.duration) {
-        this.scene.remove(h.mesh);
-        if (h.meteorMesh) this.scene.remove(h.meteorMesh);
+        removeAndDispose(this.scene, h.mesh);
+        if (h.meteorMesh) removeAndDispose(this.scene, h.meteorMesh);
         this.hazards.splice(i, 1);
       }
     }
@@ -2080,7 +2081,7 @@ export class VfxSystem {
   public removeProjectileById(id: number): void {
     const idx = this.projectiles.findIndex((p) => p.id === id);
     if (idx >= 0) {
-      this.scene.remove(this.projectiles[idx].mesh);
+      removeAndDispose(this.scene, this.projectiles[idx].mesh);
       this.projectiles.splice(idx, 1);
     }
   }
@@ -2088,25 +2089,31 @@ export class VfxSystem {
   public removeHazardById(id: number): void {
     const idx = this.hazards.findIndex((h) => h.id === id);
     if (idx >= 0) {
-      this.scene.remove(this.hazards[idx].mesh);
+      removeAndDispose(this.scene, this.hazards[idx].mesh);
       if (this.hazards[idx].meteorMesh) {
-        this.scene.remove(this.hazards[idx].meteorMesh!);
+        removeAndDispose(this.scene, this.hazards[idx].meteorMesh);
       }
       this.hazards.splice(idx, 1);
     }
   }
 
   public clearAll(): void {
-    for (const e of this.effects) this.scene.remove(e.obj);
-    for (const p of this.projectiles) this.scene.remove(p.mesh);
+    for (const e of this.effects) removeAndDispose(this.scene, e.obj);
+    for (const p of this.projectiles) removeAndDispose(this.scene, p.mesh);
     for (const c of this.createdObjects) this.disposeCreatedObject(c);
     for (const h of this.hazards) {
-      this.scene.remove(h.mesh);
-      if (h.meteorMesh) this.scene.remove(h.meteorMesh);
+      removeAndDispose(this.scene, h.mesh);
+      if (h.meteorMesh) removeAndDispose(this.scene, h.meteorMesh);
     }
     this.effects = [];
     this.projectiles = [];
     this.createdObjects = [];
     this.hazards = [];
+  }
+
+  public dispose(): void {
+    this.clearAll();
+    this.starTex.dispose();
+    this.mistTex.dispose();
   }
 }

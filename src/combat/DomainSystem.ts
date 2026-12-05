@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { DomainClashState, DomainTheme, EnemyDomainSpec, PlayerDomainSpec } from '../data';
 import type { ProceduralTextureSet } from '../world/ProceduralTextures';
 import type { AudioSynth } from '../core/AudioSynth';
+import { removeAndDispose } from '../core/ResourceDisposal';
 import type { VfxSystem } from './VfxSystem';
 
 export interface ActiveDomain {
@@ -217,7 +218,7 @@ export class DomainSystem {
 
   private clearVisuals(): void {
     if (this.domainGroup) {
-      this.scene.remove(this.domainGroup);
+      removeAndDispose(this.scene, this.domainGroup);
       this.domainGroup = null;
     }
   }
@@ -475,5 +476,10 @@ export class DomainSystem {
         callbacks.onDomainEnded(wasPlayer);
       }
     }
+  }
+
+  public dispose(): void {
+    this.clearDomain();
+    removeAndDispose(this.scene, this.simpleDomainMesh);
   }
 }

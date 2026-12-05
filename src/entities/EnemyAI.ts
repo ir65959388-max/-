@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getEnemyById, type EnemySpec } from '../data';
 import type { PhysicsAABB } from '../world/PhysicsAABB';
 import type { AudioSynth } from '../core/AudioSynth';
+import { removeAndDispose } from '../core/ResourceDisposal';
 import type { VfxSystem } from '../combat/VfxSystem';
 import type { DomainSystem } from '../combat/DomainSystem';
 import { buildEnemyModel, type EnemyVisualRig } from './CharacterModels';
@@ -98,7 +99,7 @@ export class EnemyAIManager {
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (!e.spec.isDummy) {
-        this.scene.remove(e.rig.root);
+        removeAndDispose(this.scene, e.rig.root);
         this.enemies.splice(i, 1);
       }
     }
@@ -203,7 +204,7 @@ export class EnemyAIManager {
         0.65,
       );
       audio.playExplosion(enemy.spec.isBoss ? 1.25 : 0.7);
-      this.scene.remove(enemy.rig.root);
+      removeAndDispose(this.scene, enemy.rig.root);
       return { dealt, killed: true, brokeShell };
     }
 
@@ -767,7 +768,7 @@ export class EnemyAIManager {
 
   public clear(): void {
     for (const e of this.enemies) {
-      this.scene.remove(e.rig.root);
+      removeAndDispose(this.scene, e.rig.root);
     }
     this.enemies = [];
   }

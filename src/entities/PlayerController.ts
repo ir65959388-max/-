@@ -3,6 +3,7 @@ import type { CharacterSpec, IrenaWeaponForm } from '../data';
 import type { InputManager } from '../core/InputManager';
 import type { AudioSynth } from '../core/AudioSynth';
 import type { PhysicsAABB } from '../world/PhysicsAABB';
+import { removeAndDispose } from '../core/ResourceDisposal';
 import { buildPlayerModel, type PlayerVisualRig } from './CharacterModels';
 
 const _forward = new THREE.Vector3();
@@ -79,7 +80,7 @@ export class PlayerController {
   }
 
   public setCharacter(charSpec: CharacterSpec): void {
-    this.scene.remove(this.rig.root);
+    removeAndDispose(this.scene, this.rig.root);
     this.charSpec = charSpec;
     this.rig = buildPlayerModel(charSpec.id, this.shadowTex, this.isSoftwareGl);
     this.rig.root.position.copy(this.position);
@@ -94,6 +95,10 @@ export class PlayerController {
     this.chaosTransformProgress = 0;
     this.airJumpsLeft = charSpec.maxAirJumps;
     this.applyIrenaWeaponVisibility();
+  }
+
+  public dispose(): void {
+    removeAndDispose(this.scene, this.rig.root);
   }
 
   public setSpawn(pos: [number, number, number]): void {

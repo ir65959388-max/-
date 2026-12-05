@@ -130,6 +130,8 @@ export default function App() {
           onRestoreVitals={() => engineRef.current?.restorePlayerVitalsSandbox()}
           onSpawnEnemy={(id) => engineRef.current?.spawnSandboxEnemy(id)}
           onClearEnemies={() => engineRef.current?.clearSandboxEnemies()}
+          onResetDummyDps={() => engineRef.current?.resetDummyDps()}
+          onSpawnBossRush={() => engineRef.current?.spawnBossRushPresetSandbox()}
           onSwitchArea={(areaId) => {
             engineRef.current?.loadFreeBattleArea(areaId);
             closeSandbox();

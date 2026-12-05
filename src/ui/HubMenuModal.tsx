@@ -186,6 +186,7 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
                     !save.unlockAllMissionsDebug && save.gradeIndex < m.requiredGradeIndex;
                   const cleared = save.clearedMissionIds.includes(m.id);
                   const area = AREAS.find((a) => a.id === m.areaId);
+                  const record = save.missionRecords?.[m.id];
                   return (
                     <div
                       key={m.id}
@@ -226,6 +227,29 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
                           {m.title}
                         </h3>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{m.summary}</p>
+                        {(record || (m.waves && m.waves.length > 1)) && (
+                          <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
+                            {m.waves && m.waves.length > 1 && (
+                              <span className="border border-amber-400/40 bg-black/40 px-1.5 py-0.5 font-semibold text-amber-200">
+                                全{m.waves.length}ウェーブ
+                              </span>
+                            )}
+                            {record && (
+                              <>
+                                <span className="font-serif-jp border border-amber-300/60 bg-[#07080d] px-1.5 py-0.5 text-xs font-extrabold text-amber-300">
+                                  {record.bestRank}
+                                </span>
+                                <span className="font-mono-num text-slate-300">
+                                  最速 {Math.floor(record.bestTimeSec / 60)}:
+                                  {String(Math.floor(record.bestTimeSec % 60)).padStart(2, '0')}
+                                </span>
+                                <span className="font-mono-num text-slate-400">
+                                  クリア {record.clears}回
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between gap-3 border-t border-white/6 bg-black/25 px-4 py-3">

@@ -204,6 +204,31 @@ export interface MissionSpawnSpec {
   pos: [number, number, number];
 }
 
+export interface MissionWaveSpec {
+  label: string;
+  enemies: { enemyId: string; pos: [number, number, number] }[];
+  boss?: { enemyId: string; pos: [number, number, number] };
+}
+
+export interface MissionRecord {
+  bestRank: MissionRank;
+  bestTimeSec: number;
+  clears: number;
+}
+
+export interface DummyDpsSnapshot {
+  dps: number;
+  comboDamage: number;
+  peakDps: number;
+  hits: number;
+}
+
+export interface WaveStatusHud {
+  current: number;
+  total: number;
+  label: string;
+}
+
 export interface MissionSpec {
   id: string;
   title: string;
@@ -213,6 +238,7 @@ export interface MissionSpec {
   summary: string;
   enemies: MissionSpawnSpec[];
   boss: MissionSpawnSpec;
+  waves?: MissionWaveSpec[];
   rewardCrystals: number;
   rewardXp: number;
   dropToolId?: string;
@@ -233,6 +259,7 @@ export interface SaveData {
   clearedMissionIds: string[];
   sfxVolume: number;
   unlockAllMissionsDebug: boolean;
+  missionRecords: Record<string, MissionRecord>;
 }
 
 export interface FloatingDamageEvent {
@@ -396,6 +423,8 @@ export interface HudSnapshot {
   missionTimer: number;
   missionTimeLimit: number | null;
   remainingEnemies: number;
+  waveInfo: WaveStatusHud | null;
+  dummyDps: DummyDpsSnapshot | null;
   lockedTargetName: string | null;
   lockedTargetScreen: { x: number; y: number; visible: boolean };
   enemyMarkers: EnemyScreenMarker[];

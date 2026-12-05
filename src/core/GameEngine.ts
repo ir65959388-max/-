@@ -15,6 +15,7 @@ import {
   type IrenaWeaponForm,
   type MissionResultState,
   type MissionSpec,
+  type MissionWaveSpec,
   type SandboxState,
   type SaveData,
 } from '../data';
@@ -34,6 +35,7 @@ import { EnemyAIManager, type EnemyInstance } from '../entities/EnemyAI';
 import { VfxSystem } from '../combat/VfxSystem';
 import { DomainSystem } from '../combat/DomainSystem';
 import { CombatSystem } from '../combat/CombatSystem';
+import { DpsTracker } from '../combat/DpsTracker';
 
 export interface EngineListeners {
   onHudUpdate: (snapshot: HudSnapshot) => void;
@@ -105,6 +107,8 @@ export class GameEngine {
   private destroyed = false;
   private menuOpen = false;
   private elapsed = 0;
+  private activeWaveIndex = 0;
+  private readonly dpsTracker = new DpsTracker();
   private slowMoTimer = 0;
   private slowMoScale = 1.0;
   private damageFlashAlpha = 0;
@@ -158,6 +162,7 @@ export class GameEngine {
     this.domain = new DomainSystem(this.scene, this.textures);
     this.shikigami = new ShikigamiManager(this.scene);
     this.enemies = new EnemyAIManager(this.scene, this.textures.contactShadow, this.isSoftwareGl);
+    this.hookDummyDamage();
 
     const saveData = this.saveManager.getData();
     this.audio.setVolume(saveData.sfxVolume);
@@ -216,6 +221,8 @@ export class GameEngine {
     this.vfx.clearAll();
     this.shikigami.clear();
     this.enemies.clear();
+    this.activeWaveIndex = 0;
+    this.dpsTracker.reset();
     this.lockedEnemyId = null;
     this.currentAreaUpdate = null;
     this.slowMoTimer = 0;
@@ -284,14 +291,71 @@ export class GameEngine {
     this.audio.playTobariDrop();
 
     // Spawn mission curses & Special Grade Boss
-    for (const sp of mission.enemies) {
-      this.enemies.spawn(sp.enemyId, sp.pos);
+    const firstWave = mission.waves && mission.waves.length > 0 ? mission.waves[0] : null;
+    if (firstWave) {
+      this.spawnWave(firstWave);
+    } else {
+      for (const sp of mission.enemies) {
+        this.enemies.spawn(sp.enemyId, sp.pos);
+      }
+      this.enemies.spawn(mission.boss.enemyId, mission.boss.pos);
     }
-    this.enemies.spawn(mission.boss.enemyId, mission.boss.pos);
 
     this.setMenuOpen(false);
     this.combat.sandbox.enabled = false;
     this.emitCutin('闇より出でて闇より黒く', `帳降下 — ${area.name}`, '#a855f7');
+    if (firstWave && mission.waves) {
+      this.emitCutin(`WAVE 1 / ${mission.waves.length}`, firstWave.label, '#f5d061');
+    }
+    this.emitHudSnapshot();
+  }
+
+  private spawnWave(wave: MissionWaveSpec): void {
+    for (const sp of wave.enemies) {
+      this.enemies.spawn(sp.enemyId, sp.pos);
+    }
+    if (wave.boss) {
+      this.enemies.spawn(wave.boss.enemyId, wave.boss.pos);
+    }
+  }
+
+  /** Observe damage dealt to the immortal training dummy (its HP never changes) and feed the DPS tracker. */
+  private hookDummyDamage(): void {
+    const original = this.enemies.applyDamage.bind(this.enemies);
+    this.enemies.applyDamage = (enemy, rawDamage, options, audio, vfx, onCutin) => {
+      const res = original(enemy, rawDamage, options, audio, vfx, onCutin);
+      if (enemy.spec.isDummy) {
+        this.dpsTracker.recordHit(res.dealt, this.elapsed);
+      }
+      return res;
+    };
+  }
+
+  public resetDummyDps(): void {
+    this.dpsTracker.reset();
+    this.audio.playUiClick();
+    this.emitHudSnapshot();
+  }
+
+  public spawnBossRushPresetSandbox(): void {
+    this.audio.unlock();
+    this.combat.sandbox.enabled = true;
+    const fwd = this.player.getForwardVector();
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const offsets: { id: string; forward: number; side: number }[] = [
+      { id: 'hanami', forward: 13, side: -10 },
+      { id: 'jogo', forward: 16, side: 0 },
+      { id: 'mahito', forward: 13, side: 10 },
+    ];
+    const groundY = Math.max(0, this.player.position.y);
+    for (const o of offsets) {
+      const spec = getEnemyById(o.id);
+      const pos = this.player.position.clone().addScaledVector(fwd, o.forward).addScaledVector(right, o.side);
+      const inst = this.enemies.spawn(o.id, [pos.x, groundY, pos.z]);
+      this.vfx.spawnMagicSigil(inst.position.clone(), 4.8, spec.accentColor, 0.75, false);
+    }
+    this.audio.playSkillCast(0.72);
+    this.emitCutin('フリーバトル召喚', '特級三連 — 花御・漏瑚・真人', '#ef4444');
     this.emitHudSnapshot();
   }
 
@@ -628,6 +692,8 @@ export class GameEngine {
           xp,
           dropToolId: this.activeMission.dropToolId,
           unlocksGradeIndex: this.activeMission.unlocksGradeIndex,
+          rank: evalRank.rank,
+          elapsedSec: this.missionTimer,
         });
         this.missionResult = {
           victory: true,
@@ -1032,8 +1098,20 @@ export class GameEngine {
 
       // Check Mission Victory (all combat enemies including boss defeated)
       if (this.mode === 'mission' && this.enemies.getAliveCombatEnemies().length === 0) {
-        this.completeMission(true);
+        const mission = this.activeMission;
+        if (mission && mission.waves && this.activeWaveIndex + 1 < mission.waves.length) {
+          this.activeWaveIndex += 1;
+          const wave = mission.waves[this.activeWaveIndex];
+          this.combat.hp = Math.min(this.combat.maxHp, this.combat.hp + this.combat.maxHp * 0.25);
+          this.combat.ce = Math.min(this.combat.maxCe, this.combat.ce + this.combat.maxCe * 0.4);
+          this.spawnWave(wave);
+          this.audio.playRctBurst();
+          this.emitCutin(`WAVE ${this.activeWaveIndex + 1} / ${mission.waves.length}`, wave.label, '#f5d061');
+        } else {
+          this.completeMission(true);
+        }
       }
+      this.dpsTracker.update(this.elapsed);
     }
 
     this.updatePostProcessFx(rawDt);
@@ -1284,6 +1362,15 @@ export class GameEngine {
       missionTimer: Math.floor(this.missionTimer),
       missionTimeLimit: this.combat.getMissionTimeLimit(),
       remainingEnemies: combatEnemies.length,
+      waveInfo:
+        this.mode === 'mission' && this.activeMission?.waves && this.activeMission.waves.length > 0
+          ? {
+              current: this.activeWaveIndex + 1,
+              total: this.activeMission.waves.length,
+              label: this.activeMission.waves[this.activeWaveIndex]?.label ?? '',
+            }
+          : null,
+      dummyDps: this.dpsTracker.getSnapshot(),
       lockedTargetName: locked ? locked.displayName : null,
       lockedTargetScreen: lockedScreen,
       enemyMarkers,

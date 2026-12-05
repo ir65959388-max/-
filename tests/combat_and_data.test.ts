@@ -21,7 +21,7 @@ test('Game data catalogs are complete and cross-references resolve validly', () 
   assert.equal(CHARACTERS.length, 6);
   assert.equal(ENEMIES.length, 11);
   assert.equal(AREAS.length, 5);
-  assert.equal(MISSIONS.length, 7);
+  assert.equal(MISSIONS.length, 9);
   assert.equal(CURSED_TOOLS.length, 6);
   assert.equal(BINDING_VOWS.length, 5);
 
@@ -34,6 +34,14 @@ test('Game data catalogs are complete and cross-references resolve validly', () 
     assert.ok(enemyIds.has(m.boss.enemyId), `Missing boss enemyId: ${m.boss.enemyId}`);
     for (const sp of m.enemies) {
       assert.ok(enemyIds.has(sp.enemyId), `Missing enemyId: ${sp.enemyId}`);
+    }
+    for (const wave of m.waves ?? []) {
+      for (const sp of wave.enemies) {
+        assert.ok(enemyIds.has(sp.enemyId), `Missing wave enemyId: ${sp.enemyId}`);
+      }
+      if (wave.boss) {
+        assert.ok(enemyIds.has(wave.boss.enemyId), `Missing wave boss enemyId: ${wave.boss.enemyId}`);
+      }
     }
     if (m.dropToolId) {
       assert.ok(toolIds.has(m.dropToolId), `Missing dropToolId: ${m.dropToolId}`);

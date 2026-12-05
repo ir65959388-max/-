@@ -1,6 +1,7 @@
 import test, {afterEach, beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {SaveManager} from '../src/core/SaveManager';
+import {DpsTracker} from '../src/combat/DpsTracker';
 import {CHARACTERS, CURSED_TOOLS, GRADE_NAMES} from '../src/data';
 
 class MemoryStorage {
@@ -146,4 +147,44 @@ test('recordMissionVictory: 報酬・昇級・ドロップ', () => {
   assert.equal(r2.droppedToolName, undefined);
   assert.equal(r2.promotedGrade, undefined);
   assert.equal(sm.getData().clearedMissionIds.length, 1);
+});
+
+test('recordMissionVictory: 最高ランク・最速タイム・クリア回数を保持', () => {
+  const sm = new SaveManager();
+  const base = {missionId: 'm1_sugisawa_patrol', crystals: 0, xp: 0, unlocksGradeIndex: 0};
+  assert.equal(sm.getMissionRecord('m1_sugisawa_patrol'), null);
+  sm.recordMissionVictory({...base, rank: 'B', elapsedSec: 200});
+  sm.recordMissionVictory({...base, rank: 'S', elapsedSec: 240});
+  sm.recordMissionVictory({...base, rank: 'A', elapsedSec: 150});
+  const rec = new SaveManager().getMissionRecord('m1_sugisawa_patrol');
+  assert.deepEqual(rec, {bestRank: 'S', bestTimeSec: 150, clears: 3});
+});
+
+test('DpsTracker: ローリング窓・コンボ失効・ピーク', () => {
+  const t = new DpsTracker();
+  assert.equal(t.getSnapshot(), null);
+  t.recordHit(100, 0);
+  t.recordHit(150, 1);
+  t.recordHit(50, 3);
+  let s = t.getSnapshot();
+  assert.ok(s);
+  assert.equal(s.dps, 60);
+  assert.equal(s.comboDamage, 300);
+  assert.equal(s.hits, 3);
+  t.update(5.5);
+  s = t.getSnapshot();
+  assert.ok(s);
+  assert.equal(s.dps, 40);
+  assert.equal(s.peakDps, 60);
+  assert.equal(s.hits, 3);
+  t.update(6.6);
+  assert.equal(t.getSnapshot(), null);
+  t.recordHit(10, 20);
+  s = t.getSnapshot();
+  assert.ok(s);
+  assert.equal(s.comboDamage, 10);
+  assert.equal(s.hits, 1);
+  assert.equal(s.peakDps, 60);
+  t.reset();
+  assert.equal(t.getSnapshot(), null);
 });

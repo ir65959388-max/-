@@ -777,17 +777,42 @@ export class SkillExecutor {
 
       case 'chaos_eater': {
         ctx.onCutin('混沌・破壊顕現', '混沌喰い（カオス・イーター）', '#d4af37');
-        vfx.spawnChaosEaterDragon(player.position.clone());
-        player.launchSkyward(24.5);
+        const originPos = player.position.clone();
+        vfx.spawnChaosEaterDragon(originPos);
+        player.launchSkyward(22.5);
         player.flightActive = true;
         player.triggerCameraShake(0.72);
         audio.playDragonRoar();
 
-        aoeHit(player.position, 15.0, baseDmg, '混沌喰い', '#f5d061', {
+        for (const e of enemies.getAllTargets()) {
+          const dist = e.position.distanceTo(originPos);
+          if (dist <= 16.0 + e.spec.scale && dist > 1.2) {
+            e.position.lerp(originPos, 0.35);
+          }
+        }
+
+        aoeHit(originPos, 15.5, baseDmg * 0.45, '混沌喰い・顎撃', '#f5d061', {
           breaksShell: true,
           ignoreDefense: true,
-          stunDuration: 1.8,
+          stunDuration: 1.0,
         });
+
+        window.setTimeout(() => {
+          player.triggerCameraShake(0.65);
+          audio.playExplosion(1.1);
+          for (const e of enemies.getAllTargets()) {
+            if (e.position.distanceTo(originPos) <= 16.0 + e.spec.scale) {
+              ctx.dealDamageToEnemy(e, baseDmg * 0.7, {
+                label: '混沌喰い・噛砕',
+                color: '#fde047',
+                breaksShell: true,
+                ignoreDefense: true,
+                stunDuration: 1.4,
+              });
+              enemies.launchEnemy(e, 14.0, 0.55);
+            }
+          }
+        }, 420);
         break;
       }
     }

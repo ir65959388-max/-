@@ -449,12 +449,12 @@ export function spawnChaosFeatherTrail(ctx: VfxHostContext, playerPos: THREE.Vec
  */
 export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3): void {
   const dragon = new THREE.Group();
-  dragon.position.set(origin.x, origin.y - 6.5, origin.z);
+  dragon.position.set(origin.x, origin.y - 4.5, origin.z);
 
   const obsidianMat = new THREE.MeshStandardMaterial({
-    color: '#0a0b10',
-    roughness: 0.25,
-    metalness: 0.85,
+    color: '#090a0f',
+    roughness: 0.22,
+    metalness: 0.86,
     flatShading: true,
   });
   const goldCrackMat = new THREE.MeshBasicMaterial({
@@ -466,61 +466,137 @@ export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3
   const mawGlowMat = new THREE.MeshBasicMaterial({
     color: '#fde047',
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.95,
+  });
+  const fangMat = new THREE.MeshBasicMaterial({
+    color: '#f8fafc',
+    transparent: true,
+    opacity: 0.96,
   });
 
-  for (let i = 0; i < 8; i++) {
-    const segRadius = 2.2 - i * 0.14;
-    const seg = new THREE.Mesh(new THREE.DodecahedronGeometry(segRadius, 0), obsidianMat);
-    seg.position.set(Math.sin(i * 0.65) * 1.25, i * 1.95, Math.cos(i * 0.65) * 1.25);
-    const wire = new THREE.Mesh(new THREE.DodecahedronGeometry(segRadius * 1.05, 0), goldCrackMat);
-    seg.add(wire);
-    dragon.add(seg);
-  }
-
+  // Massive dragon head (oriented upward so the jaws swallow the player from below)
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 16.0, 0);
-  const upperJaw = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.8, 5), obsidianMat);
-  upperJaw.position.set(0, 1.8, -0.95);
-  upperJaw.rotation.x = -0.35;
-  const upperWire = new THREE.Mesh(new THREE.ConeGeometry(2.5, 4.9, 5), goldCrackMat);
-  upperJaw.add(upperWire);
 
-  const lowerJaw = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.2, 5), obsidianMat);
-  lowerJaw.position.set(0, 1.5, 1.15);
-  lowerJaw.rotation.x = 0.42;
+  // Upper jaw pivot (hinged at back/base, opens toward -Z)
+  const upperPivot = new THREE.Group();
+  upperPivot.position.set(0, -0.5, -0.8);
+  const upperSnout = new THREE.Mesh(new THREE.ConeGeometry(3.4, 7.6, 6), obsidianMat);
+  upperSnout.position.set(0, 3.8, 0.2);
+  upperSnout.scale.set(1.15, 1.0, 0.72);
+  const upperWire = new THREE.Mesh(new THREE.ConeGeometry(3.52, 7.75, 6), goldCrackMat);
+  upperSnout.add(upperWire);
+  upperPivot.add(upperSnout);
 
-  const mawCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.55, 0), mawGlowMat);
-  mawCore.position.set(0, 1.4, 0.1);
+  // Upper fangs & glowing dragon eyes + massive horns
+  for (let i = -2; i <= 2; i++) {
+    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.45, 4), fangMat);
+    fang.position.set(i * 0.95, 2.6, 1.45 - Math.abs(i) * 0.28);
+    fang.rotation.x = Math.PI * 0.92;
+    upperPivot.add(fang);
+  }
+  for (const sx of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.65, 6.2, 5), obsidianMat);
+    horn.position.set(sx * 2.4, 1.8, -1.6);
+    horn.rotation.z = sx > 0 ? -0.45 : 0.45;
+    horn.rotation.x = -0.35;
+    const hornWire = new THREE.Mesh(new THREE.ConeGeometry(0.7, 6.3, 5), goldCrackMat);
+    horn.add(hornWire);
+    upperPivot.add(horn);
 
-  for (const sx of [-1.5, 1.5]) {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.34, 3.4, 4), obsidianMat);
-    horn.position.set(sx, 0.6, -1.5);
-    horn.rotation.z = sx > 0 ? -0.55 : 0.55;
-    headGroup.add(horn);
+    const eye = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), mawGlowMat);
+    eye.position.set(sx * 2.1, 2.2, -0.3);
+    eye.scale.set(0.7, 1.4, 0.7);
+    upperPivot.add(eye);
   }
 
-  headGroup.add(upperJaw, lowerJaw, mawCore);
+  // Lower jaw pivot (hinged at +Z, opens wide)
+  const lowerPivot = new THREE.Group();
+  lowerPivot.position.set(0, -0.5, 0.8);
+  const lowerSnout = new THREE.Mesh(new THREE.ConeGeometry(3.0, 6.8, 6), obsidianMat);
+  lowerSnout.position.set(0, 3.4, -0.15);
+  lowerSnout.scale.set(1.1, 1.0, 0.68);
+  const lowerWire = new THREE.Mesh(new THREE.ConeGeometry(3.12, 6.95, 6), goldCrackMat);
+  lowerSnout.add(lowerWire);
+  lowerPivot.add(lowerSnout);
+
+  for (let i = -2; i <= 2; i++) {
+    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.3, 4), fangMat);
+    fang.position.set(i * 0.85, 2.3, -1.25 + Math.abs(i) * 0.24);
+    fang.rotation.x = -Math.PI * 0.92;
+    lowerPivot.add(fang);
+  }
+
+  // Blazing golden-chaos maw core inside the throat
+  const mawCore = new THREE.Mesh(new THREE.OctahedronGeometry(2.3, 1), mawGlowMat);
+  mawCore.position.set(0, 0.4, 0);
+
+  // Heavy dragon neck & flared wing-fins below the head (not a thin snake!)
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.6, 7.5, 7), obsidianMat);
+  neck.position.set(0, -4.2, 0);
+  const neckWire = new THREE.Mesh(new THREE.CylinderGeometry(3.32, 4.72, 7.6, 7), goldCrackMat);
+  neck.add(neckWire);
+
+  for (const sx of [-1, 1]) {
+    const wingFin = new THREE.Mesh(new THREE.ConeGeometry(2.8, 8.5, 4), obsidianMat);
+    wingFin.position.set(sx * 4.4, -3.5, 0);
+    wingFin.rotation.z = sx > 0 ? -0.95 : 0.95;
+    wingFin.scale.set(0.35, 1.0, 1.35);
+    const wingWire = new THREE.Mesh(new THREE.ConeGeometry(2.9, 8.65, 4), goldCrackMat);
+    wingFin.add(wingWire);
+    headGroup.add(wingFin);
+  }
+
+  // Start with jaws wide open!
+  upperPivot.rotation.x = -0.68;
+  lowerPivot.rotation.x = 0.68;
+
+  headGroup.add(upperPivot, lowerPivot, mawCore, neck);
   dragon.add(headGroup);
   ctx.scene.add(dragon);
 
-  ctx.spawnMagicSigil(origin, 7.5, '#f5d061', 1.1, false);
-  ctx.spawnShockwave(origin, '#f5d061', 1.2, 15.5, 0.85, false);
-  ctx.spawnSpatialCrack(origin.clone().add(new THREE.Vector3(0, 2.5, 0)), 3.6, '#f5d061');
-  ctx.spawnSparkBurst(origin.clone().add(new THREE.Vector3(0, 2.0, 0)), 32, '#f5d061', '#ffffff', 14, 9.0, 0.9);
+  ctx.spawnMagicSigil(origin, 9.5, '#f5d061', 1.25, false);
+  ctx.spawnShockwave(origin, '#f5d061', 1.4, 17.5, 0.85, false);
+  ctx.spawnSpatialCrack(origin.clone().add(new THREE.Vector3(0, 1.5, 0)), 4.2, '#f5d061');
+  ctx.spawnSparkBurst(origin.clone().add(new THREE.Vector3(0, 1.2, 0)), 36, '#f5d061', '#ffffff', 16, 10.0, 0.95);
+
+  let chompTriggered = false;
 
   ctx.effects.push({
     obj: dragon,
     life: 1.55,
     maxLife: 1.55,
     update: (dt, t) => {
-      dragon.position.y += dt * (t < 0.45 ? 16.5 : 4.2);
-      dragon.rotation.y += dt * 1.5;
-      if (t > 0.68) {
-        const fade = 1 - (t - 0.68) / 0.32;
-        dragon.scale.setScalar(Math.max(0.05, fade));
-        goldCrackMat.opacity = fade;
-        mawGlowMat.opacity = fade;
+      // Phase 1 (0..0.34): Surge upward from beneath the player with jaws wide open
+      // Phase 2 (0.34..0.54): Snap jaws shut around the player & burst upward
+      // Phase 3 (0.54..1.0): Soar skyward and dissolve
+      if (t < 0.34) {
+        const riseP = t / 0.34;
+        dragon.position.y = THREE.MathUtils.lerp(origin.y - 5.2, origin.y + 0.6, riseP);
+        const openAngle = THREE.MathUtils.lerp(0.68, 0.78, riseP);
+        upperPivot.rotation.x = -openAngle;
+        lowerPivot.rotation.x = openAngle;
+        dragon.rotation.y += dt * 0.9;
+      } else if (t < 0.56) {
+        const snapP = (t - 0.34) / 0.22;
+        dragon.position.y = THREE.MathUtils.lerp(origin.y + 0.6, origin.y + 4.8, snapP);
+        const shutAngle = THREE.MathUtils.lerp(0.78, 0.06, Math.min(1, snapP * 1.45));
+        upperPivot.rotation.x = -shutAngle;
+        lowerPivot.rotation.x = shutAngle;
+        dragon.rotation.y += dt * 0.6;
+        if (!chompTriggered && snapP >= 0.45) {
+          chompTriggered = true;
+          ctx.spawnShockwave(dragon.position.clone(), '#fde047', 1.2, 16.0, 0.55, true);
+          ctx.spawnSparkBurst(dragon.position.clone(), 28, '#fde047', '#ffffff', 18, 9.0, 0.65);
+        }
+      } else {
+        const soarP = (t - 0.56) / 0.44;
+        dragon.position.y += dt * 20.0;
+        dragon.rotation.y += dt * 1.1;
+        const fade = Math.max(0, 1 - Math.max(0, (soarP - 0.35) / 0.65));
+        dragon.scale.setScalar(Math.max(0.08, fade));
+        goldCrackMat.opacity = fade * 0.95;
+        mawGlowMat.opacity = fade * 0.95;
+        fangMat.opacity = fade * 0.96;
       }
     },
   });

@@ -178,16 +178,13 @@ export class PostProcessPipeline {
 
     try {
       const pixelRatio = renderer.getPixelRatio();
-      const maxSamples = renderer.capabilities.isWebGL2
-        ? Math.min(4, renderer.capabilities.maxSamples)
-        : 0;
 
       this.renderTarget = new THREE.WebGLRenderTarget(
         Math.max(1, Math.floor(safeW * pixelRatio)),
         Math.max(1, Math.floor(safeH * pixelRatio)),
         {
           type: THREE.HalfFloatType,
-          samples: maxSamples,
+          samples: 0,
         },
       );
       this.renderTarget.texture.name = 'TobariPostProcess.rt';
@@ -199,9 +196,9 @@ export class PostProcessPipeline {
       this.renderPass = new RenderPass(scene, camera);
       this.composer.addPass(this.renderPass);
 
-      // Restrained bloom: only streetlights, signs, vending displays, and cursed energy cores glow softly
+      // Restrained half-res bloom: keeps soft glow on lights/cores at ~1/4 GPU cost
       this.bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(safeW, safeH),
+        new THREE.Vector2(Math.max(1, Math.floor(safeW * 0.5)), Math.max(1, Math.floor(safeH * 0.5))),
         0.2,
         0.35,
         0.88,
@@ -394,7 +391,10 @@ export class PostProcessPipeline {
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.setSize(safeW, safeH);
     if (this.bloomPass) {
-      this.bloomPass.resolution.set(safeW, safeH);
+      this.bloomPass.resolution.set(
+        Math.max(1, Math.floor(safeW * 0.5)),
+        Math.max(1, Math.floor(safeH * 0.5)),
+      );
     }
   }
 

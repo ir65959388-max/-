@@ -524,10 +524,10 @@ export class GameEngine {
       pixelRatio = 1;
       shadows = false;
     } else if (q === 'medium') {
-      pixelRatio = this.isSoftwareGl ? 1 : Math.min(dpr, 1.5);
+      pixelRatio = this.isSoftwareGl ? 1 : Math.min(dpr, 1.25);
       shadows = !this.isSoftwareGl;
     } else {
-      pixelRatio = this.isSoftwareGl ? 1 : Math.min(dpr, 2);
+      pixelRatio = this.isSoftwareGl ? 1 : Math.min(dpr, 1.5);
       shadows = !this.isSoftwareGl;
     }
     this.renderer.setPixelRatio(pixelRatio);

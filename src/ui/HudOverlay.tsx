@@ -215,7 +215,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             </svg>
             <div className="absolute top-[25px] h-1 w-1 bg-amber-300 shadow-[0_0_8px_#f5d061]" />
             {hud.lockedTargetName && (
-              <span className="mt-1 bg-[#07080d]/80 backdrop-blur-sm border-b border-amber-400/60 px-2.5 py-0.5 font-serif-jp text-[11px] font-bold tracking-wider text-amber-100 whitespace-nowrap">
+              <span className="mt-1 bg-[#07080d]/80 border-b border-amber-400/60 px-2.5 py-0.5 font-serif-jp text-[11px] font-bold tracking-wider text-amber-100 whitespace-nowrap">
                 {hud.lockedTargetName}
               </span>
             )}
@@ -472,7 +472,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
         {/* Mission Status Line */}
         {hud.mode === 'mission' && (
-          <div className="flex items-center gap-3 bg-[#07080d]/70 backdrop-blur-sm border-b border-white/10 px-4 py-1 text-[11px] text-slate-300">
+          <div className="flex items-center gap-3 bg-[#07080d]/70 border-b border-white/10 px-4 py-1 text-[11px] text-slate-300">
             <span>
               経過 <strong className="font-mono-num text-white">{formatTime(hud.missionTimer)}</strong>
               {hud.missionTimeLimit !== null && (
@@ -501,7 +501,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
         {/* Domain Clash 3-Second Tug-of-War */}
         {hud.clash && hud.clash.active && (
-          <div className="mt-2 w-full bg-[#07080e]/94 backdrop-blur-md border-y border-amber-400/65 px-5 py-4">
+          <div className="mt-2 w-full bg-[#07080e]/94 border-y border-amber-400/65 px-5 py-4">
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="font-serif-jp text-sky-300">{hud.clash.playerDomainName}</span>
               <span className="font-serif-jp text-sm tracking-widest text-amber-200">
@@ -629,7 +629,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Chaos Mode Transformation Progress Gauge */}
       {hud.chaosTransforming && !menuOpen && (
-        <div className="fixed left-1/2 bottom-36 -translate-x-1/2 w-80 bg-[#06070c]/88 backdrop-blur-md border-y border-amber-400/55 px-5 py-2.5">
+        <div className="fixed left-1/2 bottom-36 -translate-x-1/2 w-80 bg-[#06070c]/88 border-y border-amber-400/55 px-5 py-2.5">
           <div className="flex items-center justify-between text-[11px] font-bold tracking-[0.2em] text-amber-200">
             <span className="font-serif-jp">混沌顕現</span>
             <span className="font-mono-num">{Math.round(hud.chaosTransformProgress * 100)}%</span>
@@ -645,7 +645,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Hub Proximity Hint */}
       {hud.mode === 'hub' && hud.hubInteractHint && !menuOpen && !sandboxOpen && (
-        <div className="fixed left-1/2 bottom-36 -translate-x-1/2 bg-[#080a10]/85 backdrop-blur-sm border-b border-amber-400/50 px-5 py-1.5 text-xs font-medium tracking-wide text-amber-100">
+        <div className="fixed left-1/2 bottom-36 -translate-x-1/2 bg-[#080a10]/85 border-b border-amber-400/50 px-5 py-1.5 text-xs font-medium tracking-wide text-amber-100">
           {hud.hubInteractHint}
         </div>
       )}
@@ -692,7 +692,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         <div className="pointer-events-auto fixed top-5 right-5 flex items-center gap-2">
           <button
             onClick={onToggleSandbox}
-            className="clip-chamfer-sm flex items-center gap-1.5 bg-[#0a0c14]/82 backdrop-blur-md border border-amber-400/35 px-3 py-2 text-xs font-medium text-amber-200 hover:bg-amber-500/20 hover:border-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="clip-chamfer-sm flex items-center gap-1.5 bg-[#0a0c14]/82 border border-amber-400/35 px-3 py-2 text-xs font-medium text-amber-200 hover:bg-amber-500/20 hover:border-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-amber-300" />
             フリーバトル (B)
@@ -701,7 +701,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <>
               <button
                 onClick={onFillDomainHub}
-                className="clip-chamfer-sm flex items-center gap-1.5 bg-[#0a0c14]/82 backdrop-blur-md border border-white/12 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="clip-chamfer-sm flex items-center gap-1.5 bg-[#0a0c14]/82 border border-white/12 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 title="領域・混沌ゲージを100%にする"
               >
                 <Sparkles className="h-3.5 w-3.5 text-amber-300" />
@@ -717,7 +717,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           ) : (
             <button
               onClick={onReturnToHub}
-              className="clip-chamfer-sm flex items-center gap-1.5 bg-[#0a0c14]/82 backdrop-blur-md border border-white/12 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="clip-chamfer-sm flex items-center gap-1.5 bg-[#0a0c14]/82 border border-white/12 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               高専へ帰還
@@ -730,7 +730,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       {!menuOpen && !sandboxOpen && !hud.missionResult && (
         <div className="pointer-events-auto fixed bottom-5 right-5 flex flex-col items-end gap-2">
           {helpOpen && (
-            <div className="w-72 bg-[#080a10]/94 backdrop-blur-md border border-white/12 p-3.5 text-[11px] text-slate-300 space-y-1.5">
+            <div className="w-72 bg-[#080a10]/94 border border-white/12 p-3.5 text-[11px] text-slate-300 space-y-1.5">
               <div className="font-serif-jp text-xs font-bold text-amber-200 border-b border-white/10 pb-1.5">
                 操作ガイド
               </div>
@@ -771,14 +771,14 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             {!hud.pointerLocked && (
               <button
                 onClick={onResumePointer}
-                className="bg-[#080a10]/78 backdrop-blur-sm border border-white/12 px-3 py-1.5 text-[11px] text-slate-300 hover:text-white hover:border-white/25 transition-colors whitespace-nowrap cursor-pointer"
+                className="bg-[#080a10]/78 border border-white/12 px-3 py-1.5 text-[11px] text-slate-300 hover:text-white hover:border-white/25 transition-colors whitespace-nowrap cursor-pointer"
               >
                 クリックで視点固定
               </button>
             )}
             <button
               onClick={() => setHelpOpen((v) => !v)}
-              className={`flex items-center gap-1 bg-[#080a10]/78 backdrop-blur-sm border px-2.5 py-1.5 text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
+              className={`flex items-center gap-1 bg-[#080a10]/78 border px-2.5 py-1.5 text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
                 helpOpen
                   ? 'border-amber-400/60 text-amber-200'
                   : 'border-white/12 text-slate-300 hover:text-white'
@@ -797,7 +797,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         <div className="pointer-events-auto fixed bottom-5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[min(860px,94vw)]">
           {/* Irena Floating Weapon Stance Bar */}
           {!dockCollapsed && hud.charId === 'irena_oc' && (
-            <div className="flex items-center gap-3 bg-[#07080e]/76 backdrop-blur-md border border-white/10 px-3 py-1">
+            <div className="flex items-center gap-3 bg-[#07080e]/76 border border-white/10 px-3 py-1">
               <div className="flex items-center gap-1">
                 {weaponMeta.map((wf) => {
                   const Icon = wf.icon;
@@ -843,7 +843,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 return (
                   <div
                     key={sk.slot}
-                    className={`clip-chamfer-sm relative min-w-[126px] overflow-hidden backdrop-blur-md px-3 py-2 transition-all ${
+                    className={`clip-chamfer-sm relative min-w-[126px] overflow-hidden px-3 py-2 transition-all ${
                       hud.chaosActive
                         ? 'bg-[#120e08]/84 border border-amber-400/55 shadow-[inset_0_1px_0_rgba(245,208,97,0.35)]'
                         : sk.canCast
@@ -889,7 +889,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
               {/* C: Manual Destroy / Simple Domain */}
               <div
-                className={`clip-chamfer-sm relative min-w-[104px] overflow-hidden backdrop-blur-md px-3 py-2 border transition-all ${
+                className={`clip-chamfer-sm relative min-w-[104px] overflow-hidden px-3 py-2 border transition-all ${
                   hud.destroyParryActive || hud.simpleDomainActive
                     ? 'border-amber-300 bg-amber-500/20'
                     : hud.destroyParryCooldown > 0
@@ -920,7 +920,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
               {/* H: Reverse Cursed Technique */}
               <div
-                className={`clip-chamfer-sm min-w-[96px] backdrop-blur-md px-3 py-2 border transition-all ${
+                className={`clip-chamfer-sm min-w-[96px] px-3 py-2 border transition-all ${
                   hud.rctActive
                     ? 'border-sky-300 bg-sky-500/20'
                     : hud.rctAvailable
@@ -941,7 +941,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
               {/* X: Domain / Chaos Mode */}
               <div
-                className={`clip-chamfer-sm min-w-[122px] backdrop-blur-md px-3 py-2 border transition-all ${
+                className={`clip-chamfer-sm min-w-[122px] px-3 py-2 border transition-all ${
                   hud.ultimateReady || hud.chaosActive || hud.chaosTransforming
                     ? 'border-amber-400 bg-amber-500/18 shadow-[0_0_18px_rgba(245,208,97,0.18)]'
                     : 'border-white/10 bg-[#07080d]/76 opacity-60'
@@ -964,7 +964,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
               {/* F: Reveal One's Hand */}
               {hud.vowRevealAvailable && (
-                <div className="clip-chamfer-sm min-w-[92px] border border-amber-400/60 bg-amber-950/35 backdrop-blur-md px-3 py-2">
+                <div className="clip-chamfer-sm min-w-[92px] border border-amber-400/60 bg-amber-950/35 px-3 py-2">
                   <div className="font-mono-num text-[10px] font-extrabold text-amber-300">F</div>
                   <div className="mt-1 font-serif-jp text-xs font-bold text-amber-100 whitespace-nowrap">
                     術式開示

@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 09:46 | 作業者: Antigravity
+- **作業内容**: 実機プレイ時のラグ解消のため描画・合成パイプラインを最適化（`PostProcessPipeline.ts` の 4x MSAA Offscreen RT 廃止＆`UnrealBloomPass` 半解像度化、`GameEngine.ts` の DPR 上限を Medium=1.25 / High=1.5 に抑制、`AreaBuilder.ts` のシャドウマップ 1024×1024 化＆高専拠点 `PointLight` 6→2個統合、`HudOverlay.tsx` の常時 `backdrop-blur` 除去によるコンポジタ負荷軽減）
+- **変更ファイル**: `src/world/PostProcessPipeline.ts`, `src/core/GameEngine.ts`, `src/world/AreaBuilder.ts`, `src/ui/HudOverlay.tsx`, `WORKLOG.md`
+- **検証**: `npm test`（43/43件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 09:39 | 作業者: Antigravity
 - **作業内容**: GitHub Pages 公開用設定を追加（`vite.config.ts` へ `base: './'` を設定し、`.github/workflows/deploy-pages.yml` で `main` 更新時のテスト・ビルド・Pages 自動デプロイワークフローを構築）
 - **変更ファイル**: `vite.config.ts`, `.github/workflows/deploy-pages.yml`, `WORKLOG.md`

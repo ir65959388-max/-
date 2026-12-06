@@ -195,8 +195,8 @@ export class AreaBuilder {
     keyLight.position.set(area.isHub ? -56 : 44, area.isHub ? 17 : 48, area.isHub ? -76 : -74);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 2048;
-      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.mapSize.width = 1024;
+      keyLight.shadow.mapSize.height = 1024;
       const d = area.isHub ? 62 : 92;
       keyLight.shadow.camera.left = -d;
       keyLight.shadow.camera.right = d;
@@ -710,8 +710,8 @@ export class AreaBuilder {
       cap.position.y = 3.22;
       lGroup.add(cap);
 
-      if (!isSoftwareGl) {
-        const pt = new THREE.PointLight('#ff9a44', 3.4, 15, 1.85);
+      if (!isSoftwareGl && (idx === 1 || idx === 4)) {
+        const pt = new THREE.PointLight('#ff9a44', 3.6, 22, 1.75);
         pt.position.set(0, 2.75, 0);
         lGroup.add(pt);
         lanternLights.push(pt);

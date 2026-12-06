@@ -99,6 +99,7 @@ export class CombatSystem {
   public gojoBlueChargedTimer = 0;
   public sukunaCleaveStacks = 0;
   public tojiStance: TojiWeaponStance = 'playful_cloud';
+  public allowHoldRapidSkill = false;
 
   private charSpec: CharacterSpec;
   private toolSpec: CursedToolSpec;
@@ -1074,8 +1075,12 @@ export class CombatSystem {
     // 6. Skills 1-3 (Q/1, E/2, R/3) — anytime action cancel!
     const activeSkills = this.getActiveSkills();
     const skillTriggers = [
-      input.wasPressed('KeyQ') || input.wasPressed('Digit1'),
-      input.wasPressed('KeyE') || input.wasPressed('Digit2'),
+      input.wasPressed('KeyQ') ||
+        input.wasPressed('Digit1') ||
+        (this.allowHoldRapidSkill && (input.isDown('KeyQ') || input.isDown('Digit1'))),
+      input.wasPressed('KeyE') ||
+        input.wasPressed('Digit2') ||
+        (this.allowHoldRapidSkill && (input.isDown('KeyE') || input.isDown('Digit2'))),
       input.wasPressed('KeyR') || input.wasPressed('Digit3'),
     ];
     for (let i = 0; i < 3; i++) {
@@ -1102,7 +1107,8 @@ export class CombatSystem {
             this.skillCooldowns[i] = 0;
             this.triggerCreationResonance(player.position, missionTime, enemies, vfx, audio, callbacks);
           } else {
-            this.skillCooldowns[i] = sk.cooldown;
+            this.skillCooldowns[i] =
+              this.allowHoldRapidSkill && i < 2 ? Math.min(0.06, sk.cooldown) : sk.cooldown;
           }
           this.addDomainGauge(8);
           let gojoBlueCharged = false;

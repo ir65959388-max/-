@@ -454,6 +454,7 @@ export class GameEngine {
       save.equippedRemnantIds,
       save.limitBreakLv,
     );
+    this.combat.allowHoldRapidSkill = this.currentArea.id === 'void_arena';
   }
 
   // ===== Public UI Control Actions =====

@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 21:34 | 作業者: Antigravity
+- **作業内容**: 「虚無・火力測定室 `void_arena`」限定で `Q` / `E`（`1` / `2`）キー長押しによる高速連射（CT上限 `0.06s`＝毎秒約16回）を実装
+- **変更ファイル**: `src/combat/CombatSystem.ts`, `src/core/GameEngine.ts`, `WORKLOG.md`
+- **検証**: `npm test`（51/51件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 21:31 | 作業者: Antigravity
 - **作業内容**: 火力測定特化の超軽量ステージ＆創造物爆発の軽量化を実装（①フリーバトルに何もない「虚無・火力測定室 `void_arena`」を追加：建物・木・環境パーティクルゼロ、床＋グリッド＋訓練カカシのみ / ②`destroy_resonance` と `triggerCreationResonance` の大量誘爆時VFXを中央の大閃光＋個別最大3発に制限し、ダメージは全弾通しつつ描画負荷を大幅削減）
 - **変更ファイル**: `src/data/areas.json`, `src/world/AreaBuilder.ts`, `src/world/EnvironmentFx.ts`, `src/combat/SkillExecutor.ts`, `src/combat/CombatSystem.ts`, `tests/combat_and_data.test.ts`, `WORKLOG.md`

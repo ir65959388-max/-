@@ -2,6 +2,8 @@ import {
   CHARACTERS,
   CURSED_TOOLS,
   GRADE_NAMES,
+  REMNANTS,
+  getRemnantById,
   type GraphicsQuality,
   type MissionRank,
   type MissionRecord,
@@ -25,6 +27,8 @@ function createDefaultSave(): SaveData {
     assistCharId: 'gojo',
     equippedToolId: 'slaughter_demon',
     equippedVowIds: ['reveal_hand'],
+    equippedRemnantIds: [],
+    limitBreakLv: 0,
     ownedToolIds: CURSED_TOOLS.filter((t) => t.ownedByDefault).map((t) => t.id),
     charRefinement,
     clearedMissionIds: [],
@@ -80,6 +84,13 @@ export class SaveManager {
         charRefinement: { ...def.charRefinement, ...(parsed.charRefinement ?? {}) },
         ownedToolIds: Array.from(new Set([...def.ownedToolIds, ...(parsed.ownedToolIds ?? [])])),
         equippedVowIds: (parsed.equippedVowIds ?? def.equippedVowIds).slice(0, 2),
+        equippedRemnantIds: (parsed.equippedRemnantIds ?? [])
+          .filter((id) => REMNANTS.some((r) => r.id === id))
+          .slice(0, 2),
+        limitBreakLv:
+          typeof parsed.limitBreakLv === 'number'
+            ? Math.max(0, Math.min(20, Math.floor(parsed.limitBreakLv)))
+            : 0,
         clearedMissionIds: parsed.clearedMissionIds ?? [],
         missionRecords: { ...(parsed.missionRecords ?? {}) },
       };
@@ -185,6 +196,59 @@ export class SaveManager {
       this.data.equippedVowIds.push(vowId);
     }
     this.save();
+  }
+
+  public isRemnantUnlocked(remnantId: string): boolean {
+    if (this.data.unlockAllMissionsDebug) return true;
+    const spec = getRemnantById(remnantId);
+    if (!spec) return false;
+    if (!this.data.clearedMissionIds.includes(spec.unlockMissionId)) return false;
+    if (spec.unlockMinRank === 'clear') return true;
+    const rec = this.data.missionRecords[spec.unlockMissionId];
+    if (!rec) return false;
+    return rec.bestRank === 'S' || rec.bestRank === '特級';
+  }
+
+  public toggleRemnant(remnantId: string): { ok: boolean; reason?: string } {
+    const idx = this.data.equippedRemnantIds.indexOf(remnantId);
+    if (idx >= 0) {
+      this.data.equippedRemnantIds.splice(idx, 1);
+      this.save();
+      return { ok: true };
+    }
+    if (!this.isRemnantUnlocked(remnantId)) {
+      return { ok: false, reason: '未解放の記憶残滓です' };
+    }
+    if (this.data.equippedRemnantIds.length >= 2) {
+      this.data.equippedRemnantIds.shift();
+    }
+    this.data.equippedRemnantIds.push(remnantId);
+    this.save();
+    return { ok: true };
+  }
+
+  public getLimitBreakCost(): number {
+    return 1200 + this.data.limitBreakLv * 450;
+  }
+
+  public upgradeLimitBreak(): { ok: boolean; newLv?: number; reason?: string } {
+    const hasMaxRefinement =
+      this.data.unlockAllMissionsDebug ||
+      Object.values(this.data.charRefinement).some((lv) => lv >= 10);
+    if (!hasMaxRefinement) {
+      return { ok: false, reason: '術式洗練 Lv.10 到達後に解放されます' };
+    }
+    if (this.data.limitBreakLv >= 20) {
+      return { ok: false, reason: '極限鍛錬は最大（Lv.20）です' };
+    }
+    const cost = this.getLimitBreakCost();
+    if (this.data.crystals < cost) {
+      return { ok: false, reason: '呪力結晶が不足しています' };
+    }
+    this.data.crystals -= cost;
+    this.data.limitBreakLv += 1;
+    this.save();
+    return { ok: true, newLv: this.data.limitBreakLv };
   }
 
   public addTestCrystals(amount = 1000): void {

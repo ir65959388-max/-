@@ -7,6 +7,7 @@ import {
   CURSED_TOOLS,
   ENEMIES,
   MISSIONS,
+  REMNANTS,
   getAreaById,
   getCharacterById,
   getCursedToolById,
@@ -22,9 +23,10 @@ test('Game data catalogs are complete and cross-references resolve validly', () 
   assert.equal(CHARACTERS.length, 6);
   assert.equal(ENEMIES.length, 15);
   assert.equal(AREAS.length, 5);
-  assert.equal(MISSIONS.length, 12);
+  assert.equal(MISSIONS.length, 13);
   assert.equal(CURSED_TOOLS.length, 6);
   assert.equal(BINDING_VOWS.length, 5);
+  assert.equal(REMNANTS.length, 5);
 
   const areaIds = new Set(AREAS.map((a) => a.id));
   const enemyIds = new Set(ENEMIES.map((e) => e.id));
@@ -258,4 +260,16 @@ test('Irena maintenance drain scales with created objects and stops during Chaos
   // Other characters have zero maintenance drain
   const yujiCombat = new CombatSystem(getCharacterById('yuji'), 'slaughter_demon', [], 1, 0);
   assert.equal(yujiCombat.getIrenaMaintenanceDrain(10), 0);
+});
+
+test('Memory Remnants and Limit Break scale CombatSystem vitals and destructionMass cap', () => {
+  const irena = getCharacterById('irena_oc');
+  const base = new CombatSystem(irena, 'slaughter_demon', [], 1, 0, [], 0);
+  assert.equal(base.getDestructionMaxMass(), 12);
+
+  const boosted = new CombatSystem(irena, 'slaughter_demon', [], 1, 0, ['remnant_toji'], 5);
+  assert.equal(boosted.getDestructionMaxMass(), 16);
+  // Limit Break Lv.5 adds +20% MaxHP and MaxCE
+  assert.equal(boosted.maxHp, Math.round(base.maxHp * 1.2));
+  assert.equal(boosted.maxCe, Math.round(base.maxCe * 1.2));
 });

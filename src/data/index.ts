@@ -4,6 +4,7 @@ import bindingVowsRaw from './binding_vows.json';
 import areasRaw from './areas.json';
 import enemiesRaw from './enemies.json';
 import missionsRaw from './missions.json';
+import remnantsRaw from './remnants.json';
 import type {
   AreaSpec,
   BindingVowSpec,
@@ -11,6 +12,7 @@ import type {
   CursedToolSpec,
   EnemySpec,
   MissionSpec,
+  RemnantSpec,
 } from './types';
 
 export const CHARACTERS = charactersRaw as unknown as CharacterSpec[];
@@ -19,6 +21,7 @@ export const BINDING_VOWS = bindingVowsRaw as unknown as BindingVowSpec[];
 export const AREAS = areasRaw as unknown as AreaSpec[];
 export const ENEMIES = enemiesRaw as unknown as EnemySpec[];
 export const MISSIONS = missionsRaw as unknown as MissionSpec[];
+export const REMNANTS = remnantsRaw as unknown as RemnantSpec[];
 
 export function getCharacterById(id: string): CharacterSpec {
   return CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0];
@@ -30,6 +33,10 @@ export function getCursedToolById(id: string): CursedToolSpec {
 
 export function getBindingVowById(id: string): BindingVowSpec | undefined {
   return BINDING_VOWS.find((v) => v.id === id);
+}
+
+export function getRemnantById(id: string): RemnantSpec | undefined {
+  return REMNANTS.find((r) => r.id === id);
 }
 
 export function getAreaById(id: string): AreaSpec {

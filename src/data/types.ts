@@ -249,6 +249,17 @@ export const GRADE_NAMES = ['4級', '3級', '2級', '準1級', '1級', '特級']
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 
+export interface RemnantSpec {
+  id: string;
+  name: string;
+  sourceCharName: string;
+  accentColor: string;
+  unlockMissionId: string;
+  unlockMinRank: 'clear' | 'S';
+  unlockLabel: string;
+  summary: string;
+}
+
 export interface SaveData {
   crystals: number;
   xp: number;
@@ -257,6 +268,8 @@ export interface SaveData {
   assistCharId: string;
   equippedToolId: string;
   equippedVowIds: string[];
+  equippedRemnantIds: string[];
+  limitBreakLv: number;
   ownedToolIds: string[];
   charRefinement: Record<string, number>;
   clearedMissionIds: string[];

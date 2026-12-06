@@ -234,3 +234,61 @@ test('selectAssistCharacter: 援護術師の保存とメイン術師重複時の
   assert.equal(reloaded.getData().selectedCharId, 'megumi');
   assert.notEqual(reloaded.getData().assistCharId, 'megumi');
 });
+
+test('toggleRemnant & upgradeLimitBreak: 記憶残滓の解放・最大2枠装備と極限鍛錬の強化条件', () => {
+  const sm = new SaveManager();
+  assert.equal(sm.isRemnantUnlocked('remnant_yuji'), false);
+  assert.equal(sm.toggleRemnant('remnant_yuji').ok, false);
+
+  // Clear trial missions to unlock remnants
+  sm.recordMissionVictory({
+    missionId: 'm10_sorcerer_trial_students',
+    crystals: 500,
+    xp: 1000,
+    unlocksGradeIndex: 4,
+    rank: 'S',
+    elapsedSec: 60,
+  });
+  sm.recordMissionVictory({
+    missionId: 'm11_sorcerer_trial_toji',
+    crystals: 600,
+    xp: 1000,
+    unlocksGradeIndex: 4,
+    rank: 'A',
+    elapsedSec: 60,
+  });
+  sm.recordMissionVictory({
+    missionId: 'm12_sorcerer_trial_gojo',
+    crystals: 700,
+    xp: 1000,
+    unlocksGradeIndex: 4,
+    rank: 'A',
+    elapsedSec: 60,
+  });
+
+  assert.equal(sm.isRemnantUnlocked('remnant_yuji'), true);
+  assert.equal(sm.isRemnantUnlocked('remnant_megumi'), true);
+  assert.equal(sm.isRemnantUnlocked('remnant_toji'), true);
+  assert.equal(sm.isRemnantUnlocked('remnant_gojo'), true);
+
+  // Max 2 equipped remnants (oldest rotates out)
+  assert.equal(sm.toggleRemnant('remnant_yuji').ok, true);
+  assert.equal(sm.toggleRemnant('remnant_megumi').ok, true);
+  assert.deepEqual(sm.getData().equippedRemnantIds, ['remnant_yuji', 'remnant_megumi']);
+  assert.equal(sm.toggleRemnant('remnant_toji').ok, true);
+  assert.deepEqual(sm.getData().equippedRemnantIds, ['remnant_megumi', 'remnant_toji']);
+
+  // Limit Break requires Lv.10 refinement on at least one character
+  sm.addTestCrystals(50000);
+  assert.equal(sm.upgradeLimitBreak().ok, false);
+
+  for (let i = 0; i < 9; i++) {
+    sm.upgradeRefinement('irena_oc');
+  }
+  assert.equal(sm.getData().charRefinement['irena_oc'], 10);
+
+  const lbRes = sm.upgradeLimitBreak();
+  assert.equal(lbRes.ok, true);
+  assert.equal(lbRes.newLv, 1);
+  assert.equal(sm.getData().limitBreakLv, 1);
+});

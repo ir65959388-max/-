@@ -445,5 +445,28 @@
     "rewardCrystals": 4500,
     "rewardXp": 3600,
     "unlocksGradeIndex": 5
+  },
+  {
+    "id": "m13_supreme_gauntlet",
+    "title": "特級・万象試練",
+    "gradeLabel": "規格外・最終連戦",
+    "requiredGradeIndex": 4,
+    "areaId": "shinjuku_showdown",
+    "summary": "伏黒甚爾・五条悟・完全体宿儺が連続で立ち塞がる最高難度ボスラッシュ。残滓と極限鍛錬の真価が試される。",
+    "enemies": [],
+    "waves": [
+      {
+        "label": "第一幕：天与の暴君",
+        "enemies": [{ "enemyId": "boss_toji", "pos": [0, 0, -24] }]
+      },
+      {
+        "label": "第二幕：現代最強",
+        "enemies": [{ "enemyId": "boss_gojo", "pos": [0, 0, -28] }]
+      }
+    ],
+    "boss": { "enemyId": "sukuna_true", "pos": [0, 0, -32] },
+    "rewardCrystals": 6500,
+    "rewardXp": 5000,
+    "unlocksGradeIndex": 5
   }
 ]

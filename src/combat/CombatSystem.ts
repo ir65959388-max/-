@@ -98,6 +98,9 @@ export class CombatSystem {
   private vows: BindingVowSpec[];
   private refinementLv = 1;
   private gradeIndex = 0;
+  private remnantIds: string[] = [];
+  private limitBreakLv = 0;
+  private remnantBarrierCooldown = 0;
   private skillExecutor = new SkillExecutor();
 
   constructor(
@@ -106,6 +109,8 @@ export class CombatSystem {
     vowIds: string[],
     refinementLv: number,
     gradeIndex: number,
+    remnantIds: string[] = [],
+    limitBreakLv = 0,
   ) {
     this.charSpec = charSpec;
     this.toolSpec = getCursedToolById(toolId);
@@ -114,6 +119,8 @@ export class CombatSystem {
       .filter((v): v is BindingVowSpec => Boolean(v));
     this.refinementLv = refinementLv;
     this.gradeIndex = gradeIndex;
+    this.remnantIds = [...remnantIds];
+    this.limitBreakLv = limitBreakLv;
     this.recomputeStats(true);
   }
 
@@ -124,6 +131,8 @@ export class CombatSystem {
     refinementLv: number,
     gradeIndex: number,
     resetFull = true,
+    remnantIds: string[] = [],
+    limitBreakLv = 0,
   ): void {
     this.charSpec = charSpec;
     this.toolSpec = getCursedToolById(toolId);
@@ -132,11 +141,21 @@ export class CombatSystem {
       .filter((v): v is BindingVowSpec => Boolean(v));
     this.refinementLv = refinementLv;
     this.gradeIndex = gradeIndex;
+    this.remnantIds = [...remnantIds];
+    this.limitBreakLv = limitBreakLv;
     this.recomputeStats(resetFull);
   }
 
   private hasVow(id: string): boolean {
     return this.vows.some((v) => v.id === id);
+  }
+
+  public hasRemnant(id: string): boolean {
+    return this.remnantIds.includes(id);
+  }
+
+  public getDestructionMaxMass(): number {
+    return this.hasRemnant('remnant_toji') ? 16 : this.destructionMaxMass;
   }
 
   /** Keeps every skill cooldown finite and non-negative. */
@@ -149,9 +168,10 @@ export class CombatSystem {
 
   public recomputeStats(resetVitals: boolean): void {
     const lvScale = 1 + (this.refinementLv - 1) * 0.08;
+    const limitMult = 1 + this.limitBreakLv * 0.04;
     const balanceHpMult = this.hasVow('balance_of_life') ? 1.45 : 1.0;
-    this.maxHp = Math.round(this.charSpec.maxHp * lvScale * balanceHpMult);
-    this.maxCe = Math.round(this.charSpec.maxCe * (1 + (this.refinementLv - 1) * 0.07));
+    this.maxHp = Math.round(this.charSpec.maxHp * lvScale * balanceHpMult * limitMult);
+    this.maxCe = Math.round(this.charSpec.maxCe * (1 + (this.refinementLv - 1) * 0.07) * limitMult);
     if (resetVitals) {
       this.hp = this.maxHp;
       this.ce = this.maxCe;
@@ -166,6 +186,7 @@ export class CombatSystem {
       this.chaosTransformPulseTimer = 0;
       this.vowRevealActive = false;
       this.damageInvulnTimer = 0;
+      this.remnantBarrierCooldown = 0;
       this.destructionMass = 4;
       this.chainCount = 0;
       this.skillCooldowns = [0, 0, 0];
@@ -287,7 +308,7 @@ export class CombatSystem {
   }
 
   private getDamageMultiplier(missionTime: number, isPhysical = false): number {
-    let mult = 1 + (this.refinementLv - 1) * 0.1;
+    let mult = (1 + (this.refinementLv - 1) * 0.1) * (1 + this.limitBreakLv * 0.04);
     if (this.zoneTimer > 0) mult *= 1.25;
     if (this.vowRevealActive) mult *= 1.35;
     if (this.hasVow('short_battle')) mult *= 1.4;
@@ -437,6 +458,16 @@ export class CombatSystem {
         this.infinityPushback(player, enemies, vfx);
         return;
       }
+    }
+
+    // 4B. Remnant of Gojo: periodic 18s Infinity barrier negating 1 hit
+    if (this.hasRemnant('remnant_gojo') && !opts.isDomain && this.remnantBarrierCooldown <= 0) {
+      this.remnantBarrierCooldown = 18;
+      vfx.spawnShockwave(player.position.clone().add(new THREE.Vector3(0, 1.3, 0)), '#60a5fa', 0.45, 3.0, 0.3, true);
+      audio.playGlassShatter();
+      callbacks.onFloatingDamage(player.position.clone().add(new THREE.Vector3(0, 2.2, 0)), 0, '#60a5fa', '残滓・無限無効', true);
+      this.infinityPushback(player, enemies, vfx);
+      return;
     }
 
     // Brief invulnerability grace against multi-hit frame stacking (except continuous domain sure-hit ticks)
@@ -608,6 +639,9 @@ export class CombatSystem {
     if (this.flowerDebuffTimer > 0) {
       this.flowerDebuffTimer = Math.max(0, this.flowerDebuffTimer - dt);
     }
+    if (this.remnantBarrierCooldown > 0) {
+      this.remnantBarrierCooldown = Math.max(0, this.remnantBarrierCooldown - dt);
+    }
     for (let i = 0; i < 3; i++) {
       if (this.skillCooldowns[i] > 0) {
         this.skillCooldowns[i] = Math.max(0, this.skillCooldowns[i] - dt);
@@ -622,6 +656,7 @@ export class CombatSystem {
     }
     if (this.getOvertimeState(missionTime) === 'overtime') spdMult *= 1.15;
     if (this.flowerDebuffTimer > 0) spdMult *= 0.65;
+    if (this.hasRemnant('remnant_toji')) spdMult *= 1.15;
     player.speedMultiplier = spdMult;
     player.dashDistanceMultiplier =
       this.toolSpec.effects.dashDistanceMult ??
@@ -633,6 +668,7 @@ export class CombatSystem {
         this.ce = this.maxCe;
       } else {
         let regen = this.charSpec.ceRegen * (1 + (this.refinementLv - 1) * 0.05);
+        if (this.hasRemnant('remnant_megumi')) regen += 2.5;
         if (this.getOvertimeState(missionTime) === 'overtime') regen *= 1.55;
         if (this.flowerDebuffTimer > 0) regen *= 0.45;
         if (isHub) regen *= 2.5;
@@ -671,7 +707,7 @@ export class CombatSystem {
         const recallDest = player.position.clone().add(new THREE.Vector3(0, 1.35, 0));
         const recalled = vfx.consumeAllCreatedObjects(player.position);
         const prevMass = this.destructionMass;
-        this.destructionMass = Math.min(this.destructionMaxMass, this.destructionMass + recalled.length);
+        this.destructionMass = Math.min(this.getDestructionMaxMass(), this.destructionMass + recalled.length);
         const gained = this.destructionMass - prevMass;
         for (let idx = 0; idx < recalled.length; idx++) {
           if (idx < 10) {
@@ -721,6 +757,44 @@ export class CombatSystem {
       // Meteor Dive Smash landing impact + nearby created object resonance!
       if (player.diveImpactPending) {
         this.executeIrenaDiveImpact(missionTime, player, enemies, vfx, audio, callbacks);
+      }
+    }
+
+    if (player.blinkJustTriggered && this.hasRemnant('remnant_megumi')) {
+      const shadowDmg =
+        this.charSpec.baseAtk * 0.65 * this.getDamageMultiplier(missionTime, false);
+      let shadowHit = false;
+      for (const e of enemies.getAllTargets()) {
+        if (e.position.distanceTo(player.position) <= 7.5 + e.spec.scale) {
+          shadowHit = true;
+          const sRes = enemies.applyDamage(
+            e,
+            shadowDmg,
+            { ignoreDefense: true },
+            audio,
+            vfx,
+            callbacks.onCutin,
+          );
+          this.metrics.recordDamageDealt(sRes.dealt);
+          this.registerHitChain();
+          callbacks.onFloatingDamage(
+            e.position.clone().add(new THREE.Vector3(0, 1.9, 0)),
+            sRes.dealt,
+            '#38bdf8',
+            '影跡追撃',
+          );
+        }
+      }
+      if (shadowHit) {
+        vfx.spawnSparkBurst(
+          player.position.clone().add(new THREE.Vector3(0, 1.0, 0)),
+          10,
+          '#0f172a',
+          '#38bdf8',
+          7,
+          2.2,
+          0.35,
+        );
       }
     }
 
@@ -1322,7 +1396,10 @@ export class CombatSystem {
       }
     }
 
-    const rangeMult = (this.toolSpec.effects.meleeRangeMult ?? 1.0) * (this.chaosTimer > 0 ? 1.32 : 1.0);
+    const rangeMult =
+      (this.toolSpec.effects.meleeRangeMult ?? 1.0) *
+      (this.chaosTimer > 0 ? 1.32 : 1.0) *
+      (this.hasRemnant('remnant_sukuna') ? 1.2 : 1.0);
     const formReachMult = isIrena ? (form === 'spear' ? 1.42 : form === 'hammer' ? 1.15 : 1.08) : 1.0;
     const reach = (3.8 + step * 0.55) * rangeMult * formReachMult;
     const hitCenter = player.position.clone().addScaledVector(forward, reach * 0.58);
@@ -1391,7 +1468,8 @@ export class CombatSystem {
         const formDmgMult = isIrena ? (form === 'hammer' ? 1.28 : form === 'spear' ? 1.12 : 1.0) : 1.0;
         const stepMult = (step === 2 ? 1.45 : step === 1 ? 1.15 : 1.0) * formDmgMult;
         const parkourMult = this.charSpec.flightType === 'parkour_master' && (!player.grounded || player.isParkourBoostActive()) ? 1.22 : 1.0;
-        const dmg = this.charSpec.baseAtk * stepMult * parkourMult * this.getDamageMultiplier(missionTime, true);
+        const breakRemnantMult = this.hasRemnant('remnant_sukuna') && e.breakTimer > 0 ? 1.2 : 1.0;
+        const dmg = this.charSpec.baseAtk * stepMult * parkourMult * breakRemnantMult * this.getDamageMultiplier(missionTime, true);
         const res = enemies.applyDamage(
           e,
           dmg,
@@ -1472,6 +1550,9 @@ export class CombatSystem {
 
     // Open Black Flash timing window on 3rd combo hit (0.14s base, 0.28s Yuji, x2 on Last Stand)
     if (step === 2 && hitEnemy) {
+      if (this.hasRemnant('remnant_yuji') && Math.random() < 0.22) {
+        this.triggerBlackFlash(hitEnemy, missionTime, player, enemies, vfx, audio, callbacks);
+      }
       const bfMult = this.isLastStandActive() ? 2.0 : 1.0;
       const winDur = Math.max(0.28, this.charSpec.blackFlashWindow * 2.1) * bfMult;
       this.blackFlashWindowDuration = winDur;
@@ -1490,7 +1571,9 @@ export class CombatSystem {
     callbacks: CombatCallbacks,
   ): void {
     const bfToolMult = this.toolSpec.effects.blackFlashMult ?? 1.0;
-    const dmg = this.charSpec.baseAtk * 2.5 * bfToolMult * this.getDamageMultiplier(missionTime, true);
+    const bfRemnantMult = this.hasRemnant('remnant_yuji') ? 1.25 : 1.0;
+    const dmg =
+      this.charSpec.baseAtk * 2.5 * bfToolMult * bfRemnantMult * this.getDamageMultiplier(missionTime, true);
     const res = enemies.applyDamage(
       target,
       dmg,

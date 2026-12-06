@@ -7,6 +7,7 @@ import {
   CURSED_TOOLS,
   GRADE_NAMES,
   MISSIONS,
+  REMNANTS,
   type GraphicsQuality,
   type SaveData,
 } from '../data';
@@ -23,6 +24,10 @@ interface HubMenuModalProps {
   onEquipTool: (toolId: string) => void;
   onBuyTool: (toolId: string) => { ok: boolean; reason?: string };
   onToggleVow: (vowId: string) => void;
+  onToggleRemnant: (remnantId: string) => { ok: boolean; reason?: string };
+  onUpgradeLimitBreak: () => { ok: boolean; newLv?: number; reason?: string };
+  isRemnantUnlocked: (remnantId: string) => boolean;
+  limitBreakCost: number;
   onAddTestCrystals: () => void;
   onToggleUnlockAll: (enabled: boolean) => void;
   onVolumeChange: (v: number) => void;
@@ -31,7 +36,7 @@ interface HubMenuModalProps {
   onResetSave: () => void;
 }
 
-type TabId = 'missions' | 'characters' | 'tools' | 'vows_settings';
+type TabId = 'missions' | 'characters' | 'tools' | 'remnants' | 'vows_settings';
 
 export const HubMenuModal: React.FC<HubMenuModalProps> = ({
   open,
@@ -44,6 +49,10 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
   onEquipTool,
   onBuyTool,
   onToggleVow,
+  onToggleRemnant,
+  onUpgradeLimitBreak,
+  isRemnantUnlocked,
+  limitBreakCost,
   onAddTestCrystals,
   onToggleUnlockAll,
   onVolumeChange,
@@ -122,6 +131,7 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
               { id: 'missions', label: '任務ボード', sub: `${save.clearedMissionIds.length}/${MISSIONS.length}`, icon: ScrollText },
               { id: 'characters', label: '術師・術式洗練', sub: `${CHARACTERS.length}名`, icon: Sword },
               { id: 'tools', label: '呪具庫', sub: `${save.ownedToolIds.length}/${CURSED_TOOLS.length}`, icon: ShieldAlert },
+              { id: 'remnants', label: '記憶残滓・鍛錬', sub: `${save.equippedRemnantIds.length}/2`, icon: Sparkles },
               { id: 'vows_settings', label: '縛り・設定', sub: `${save.equippedVowIds.length}/2`, icon: Settings2 },
             ] as const
           ).map((item) => {
@@ -589,7 +599,130 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
             </div>
           )}
 
-          {/* TAB 4: BINDING VOWS & SETTINGS */}
+          {/* TAB 4: MEMORY REMNANTS & LIMIT BREAK */}
+          {tab === 'remnants' && (
+            <div className="space-y-6">
+              {/* Limit Break Section */}
+              <div className="clip-chamfer-sm border border-amber-400/30 bg-[#111522]/95 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-4 w-[2px] bg-amber-400" />
+                      <h3 className="font-serif-jp text-base font-bold tracking-wide text-slate-50">
+                        極限鍛錬
+                      </h3>
+                      <span className="clip-chamfer-sm border border-amber-400/35 bg-amber-500/12 px-2 py-0.5 font-mono-num text-[11px] font-bold text-amber-200">
+                        Lv.{save.limitBreakLv} / 20
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-400">
+                      いずれかの術師が術式洗練Lv.10到達で解放。1段階ごとに全術師の最大HP・最大呪力・攻撃力が +4% 上昇します（現在 +{save.limitBreakLv * 4}%）。
+                    </p>
+                  </div>
+
+                  {save.limitBreakLv >= 20 ? (
+                    <span className="clip-chamfer-sm border border-emerald-400/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-bold text-emerald-200">
+                      極限鍛錬 MAX
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        const res = onUpgradeLimitBreak();
+                        if (res.ok) {
+                          flashMsg(`極限鍛錬 Lv.${res.newLv} へ強化しました（全ステータス +${(res.newLv ?? 0) * 4}%）`);
+                        } else if (res.reason) {
+                          flashMsg(res.reason);
+                        }
+                      }}
+                      className="clip-chamfer-sm border border-amber-400/50 bg-amber-500/18 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/28 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      鍛錬強化（結晶 {limitBreakCost.toLocaleString()}）
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Memory Remnants Section */}
+              <div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-4 w-[2px] bg-sky-400" />
+                    <h3 className="font-serif-jp text-base font-bold tracking-wide text-slate-50">
+                      記憶残滓
+                    </h3>
+                  </div>
+                  <span className="font-mono-num text-xs text-slate-400">
+                    装備枠 <strong className="text-sky-300">{save.equippedRemnantIds.length}</strong> / 2
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs text-slate-400">
+                  強敵試練の達成で解放されるパッシブ記憶（最大2つまで同時装備可能）。
+                </p>
+
+                <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {REMNANTS.map((r) => {
+                    const unlocked = isRemnantUnlocked(r.id);
+                    const equipped = save.equippedRemnantIds.includes(r.id);
+                    return (
+                      <button
+                        key={r.id}
+                        onClick={() => {
+                          const res = onToggleRemnant(r.id);
+                          if (!res.ok && res.reason) {
+                            flashMsg(res.reason);
+                          }
+                        }}
+                        className={`clip-chamfer-sm relative text-left border transition-colors cursor-pointer ${
+                          !unlocked
+                            ? 'border-white/6 bg-[#0a0c12]/70 opacity-60'
+                            : equipped
+                              ? 'border-sky-400/55 bg-[#111827]/95'
+                              : 'border-white/10 bg-[#0d1019]/90 hover:border-white/25'
+                        }`}
+                      >
+                        <div
+                          className="h-[2px] w-full"
+                          style={{
+                            background: equipped
+                              ? r.accentColor
+                              : unlocked
+                                ? 'rgba(255,255,255,0.12)'
+                                : 'rgba(255,255,255,0.04)',
+                          }}
+                        />
+                        <div className="p-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-serif-jp text-sm font-bold tracking-wide text-slate-100">
+                              {r.name}
+                            </span>
+                            <span
+                              className={`clip-chamfer-sm px-2 py-0.5 text-[10px] font-bold tracking-wider border ${
+                                !unlocked
+                                  ? 'border-white/10 bg-white/[0.04] text-slate-500'
+                                  : equipped
+                                    ? 'border-sky-400/50 bg-sky-500/20 text-sky-200'
+                                    : 'border-white/12 bg-white/[0.04] text-slate-300'
+                              }`}
+                            >
+                              {!unlocked ? '未解放' : equipped ? '装備中' : '装備する'}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
+                            {r.summary}
+                          </p>
+                          <div className="mt-2.5 text-[11px] text-slate-400">
+                            解放条件：{r.unlockLabel}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: BINDING VOWS & SETTINGS */}
           {tab === 'vows_settings' && (
             <div className="space-y-6">
               <div>

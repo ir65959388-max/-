@@ -443,6 +443,7 @@ export class GameEngine {
     const save = this.saveManager.getData();
     const charSpec = getCharacterById(save.selectedCharId);
     this.player.setCharacter(charSpec);
+    this.player.speedMultiplier = save.equippedRemnantIds.includes('remnant_toji') ? 1.15 : 1.0;
     this.combat.reconfigure(
       charSpec,
       save.equippedToolId,
@@ -450,6 +451,8 @@ export class GameEngine {
       this.saveManager.getRefinementLv(charSpec.id),
       save.gradeIndex,
       resetVitals,
+      save.equippedRemnantIds,
+      save.limitBreakLv,
     );
   }
 
@@ -524,6 +527,38 @@ export class GameEngine {
     this.syncLoadoutToSystems(false);
     this.listeners.onSaveUpdate(this.saveManager.getData());
     this.emitHudSnapshot();
+  }
+
+  public toggleRemnant(remnantId: string): { ok: boolean; reason?: string } {
+    this.audio.unlock();
+    const res = this.saveManager.toggleRemnant(remnantId);
+    if (res.ok) {
+      this.audio.playUiClick();
+      this.syncLoadoutToSystems(false);
+      this.listeners.onSaveUpdate(this.saveManager.getData());
+      this.emitHudSnapshot();
+    }
+    return res;
+  }
+
+  public upgradeLimitBreak(): { ok: boolean; newLv?: number; reason?: string } {
+    this.audio.unlock();
+    const res = this.saveManager.upgradeLimitBreak();
+    if (res.ok) {
+      this.audio.playRctBurst();
+      this.syncLoadoutToSystems(false);
+      this.listeners.onSaveUpdate(this.saveManager.getData());
+      this.emitHudSnapshot();
+    }
+    return res;
+  }
+
+  public isRemnantUnlocked(remnantId: string): boolean {
+    return this.saveManager.isRemnantUnlocked(remnantId);
+  }
+
+  public getLimitBreakCost(): number {
+    return this.saveManager.getLimitBreakCost();
   }
 
   public addTestCrystals(): void {
@@ -1464,7 +1499,7 @@ export class GameEngine {
       orbitObjectsCount: this.vfx.getOrbitObjects().length,
       plantedObjectsCount: this.vfx.getPlantedObjects().length,
       destructionMass: this.combat.destructionMass,
-      destructionMaxMass: this.combat.destructionMaxMass,
+      destructionMaxMass: this.combat.getDestructionMaxMass(),
       irenaDrainPerSec: Number(this.combat.getIrenaMaintenanceDrain(this.vfx.createdObjects.length).toFixed(1)),
       irenaWeaponForm: this.player.irenaWeaponForm,
       chainCount: this.combat.chainCount,

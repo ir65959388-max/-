@@ -160,6 +160,14 @@ export default function App() {
             engineRef.current?.buyTool(id) ?? { ok: false, reason: '未初期化' }
           }
           onToggleVow={(id) => engineRef.current?.toggleVow(id)}
+          onToggleRemnant={(id) =>
+            engineRef.current?.toggleRemnant(id) ?? { ok: false, reason: '未初期化' }
+          }
+          onUpgradeLimitBreak={() =>
+            engineRef.current?.upgradeLimitBreak() ?? { ok: false, reason: '未初期化' }
+          }
+          isRemnantUnlocked={(id) => engineRef.current?.isRemnantUnlocked(id) ?? false}
+          limitBreakCost={engineRef.current?.getLimitBreakCost() ?? 1200}
           onAddTestCrystals={() => engineRef.current?.addTestCrystals()}
           onToggleUnlockAll={(enabled) => engineRef.current?.setUnlockAllMissionsDebug(enabled)}
           onVolumeChange={(v) => engineRef.current?.setSfxVolume(v)}

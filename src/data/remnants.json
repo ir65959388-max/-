@@ -1,0 +1,52 @@
+[
+  {
+    "id": "remnant_yuji",
+    "name": "逕庭・黒閃の残滓",
+    "sourceCharName": "虎杖 悠仁",
+    "accentColor": "#f97316",
+    "unlockMissionId": "m10_sorcerer_trial_students",
+    "unlockMinRank": "clear",
+    "unlockLabel": "試練任務「呪術高専・一年ズ模擬戦」クリア",
+    "summary": "通常攻撃3段目でも22%の確率で黒閃が発生し、黒閃ダメージがさらに+25%上昇する。"
+  },
+  {
+    "id": "remnant_megumi",
+    "name": "十種・影跡の残滓",
+    "sourceCharName": "伏黒 恵",
+    "accentColor": "#38bdf8",
+    "unlockMissionId": "m10_sorcerer_trial_students",
+    "unlockMinRank": "S",
+    "unlockLabel": "試練任務「呪術高専・一年ズ模擬戦」Sランク以上",
+    "summary": "Shiftブリンクの跡から周囲の敵へ影の追撃を放ち、呪力の自然回復速度が+2.5/秒上昇する。"
+  },
+  {
+    "id": "remnant_toji",
+    "name": "天与・極躯の残滓",
+    "sourceCharName": "伏黒 甚爾",
+    "accentColor": "#a855f7",
+    "unlockMissionId": "m11_sorcerer_trial_toji",
+    "unlockMinRank": "clear",
+    "unlockLabel": "試練任務「天与の暴君・伏黒甚爾」クリア",
+    "summary": "移動速度・跳躍力が+15%上昇し、いれーなの破壊質量上限が 12 → 16 へ拡張される。"
+  },
+  {
+    "id": "remnant_gojo",
+    "name": "無下限の残滓",
+    "sourceCharName": "五条 悟",
+    "accentColor": "#60a5fa",
+    "unlockMissionId": "m12_sorcerer_trial_gojo",
+    "unlockMinRank": "clear",
+    "unlockLabel": "試練任務「最強への挑戦・五条悟」クリア",
+    "summary": "18秒に1回だけ敵からの被弾を自動無効化する極薄「無限」バリアを纏う。"
+  },
+  {
+    "id": "remnant_sukuna",
+    "name": "御廚子の残滓",
+    "sourceCharName": "両面宿儺",
+    "accentColor": "#ef4444",
+    "unlockMissionId": "m7_shinjuku_true_sukuna",
+    "unlockMinRank": "clear",
+    "unlockLabel": "任務「新宿決戦・完全体宿儺」クリア",
+    "summary": "近接斬撃のリーチが+20%拡大し、ブレイク状態の敵へのダメージがさらに+20%上昇する。"
+  }
+]

@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 14:53 | 作業者: Antigravity
+- **作業内容**: やりこみ要素（案1＋案2）を実装（①記憶残滓 `記憶残滓` 5種・最大2枠装備：`remnant_yuji` 3段目22%黒閃&威力+25% / `remnant_megumi` ブリンク影跡追撃&CE+2.5/s / `remnant_toji` 速度+15%&破壊質量上限16 / `remnant_gojo` 18秒毎被弾1回無効化 / `remnant_sukuna` リーチ+20%&ブレイク中+20% ②極限鍛錬 `limitBreakLv` Lv.0..20：術式洗練Lv.10到達で解放、1段階ごとに全術師HP/CE/攻撃+4% ③最高難度連戦任務 `m13_supreme_gauntlet`「特級・万象試練」：甚爾→五条→完全体宿儺の3連戦 ④`HubMenuModal` に「記憶残滓・鍛錬」タブを追加）
+- **変更ファイル**: `src/data/remnants.json`, `src/data/types.ts`, `src/data/index.ts`, `src/data/missions.json`, `src/core/SaveManager.ts`, `src/core/GameEngine.ts`, `src/combat/CombatSystem.ts`, `src/App.tsx`, `src/ui/HubMenuModal.tsx`, `tests/combat_and_data.test.ts`, `tests/save_manager.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（49/49件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 14:41 | 作業者: Antigravity
 - **作業内容**: いれーな「創壊ループ」深掘りを実装（①創造物維持コスト：場の創造物数に応じた非線形CE消費 `getIrenaMaintenanceDrain` / ②`T`キー回収：創造物を回収し破壊質量 `0..12` へ変換・CE非回復・戻り斬り / ③破壊の縛り：`C`破壊パリィ(質量1消費)・`R`事象破砕(質量2消費・威力1.25倍)をクールタイム0で発動可能に / ④連鎖共鳴＆武器3形態差別化：剣=最速0.20s＆追従剣補充、大槌=3段目ブレイク＆金色稲妻連鎖共鳴、槍=空中垂直追尾急接近、切替時硬直即キャンセル）
 - **変更ファイル**: `src/data/types.ts`, `src/combat/CombatSystem.ts`, `src/core/GameEngine.ts`, `src/ui/HudOverlay.tsx`, `tests/combat_and_data.test.ts`, `WORKLOG.md`

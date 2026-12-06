@@ -33,6 +33,41 @@ function formatTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+const BIG_JP_UNITS = [
+  { threshold: 1e68, label: '無量大数' },
+  { threshold: 1e64, label: '不可思議' },
+  { threshold: 1e60, label: '那由他' },
+  { threshold: 1e56, label: '阿僧祇' },
+  { threshold: 1e52, label: '恒河沙' },
+  { threshold: 1e48, label: '極' },
+  { threshold: 1e44, label: '載' },
+  { threshold: 1e40, label: '正' },
+  { threshold: 1e36, label: '澗' },
+  { threshold: 1e32, label: '溝' },
+  { threshold: 1e28, label: '穣' },
+  { threshold: 1e24, label: '𥝱' },
+  { threshold: 1e20, label: '垓' },
+  { threshold: 1e16, label: '京' },
+  { threshold: 1e12, label: '兆' },
+];
+
+function formatBigNumber(val: number): string {
+  if (!Number.isFinite(val)) return '∞ 無量大数';
+  const abs = Math.abs(val);
+  if (abs < 1e12) return Math.round(val).toLocaleString();
+  if (abs >= 1e72) {
+    const muryo = val / 1e68;
+    if (muryo >= 1e12) return `${muryo.toExponential(2)} 無量大数`;
+    return `${muryo.toLocaleString(undefined, { maximumFractionDigits: 2 })} 無量大数`;
+  }
+  for (const u of BIG_JP_UNITS) {
+    if (abs >= u.threshold) {
+      return `${(val / u.threshold).toFixed(2)} ${u.label}`;
+    }
+  }
+  return Math.round(val).toLocaleString();
+}
+
 function getChainRank(count: number): { rank: string; color: string } {
   if (count >= 35) return { rank: '特級', color: '#f5d061' };
   if (count >= 24) return { rank: 'SS', color: '#fde047' };
@@ -162,8 +197,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             </div>
           )}
           {d.value > 0 && (
-            <div className={d.isCritical ? 'text-2xl font-extrabold' : 'text-lg font-bold'}>
-              {d.value.toLocaleString()}
+            <div className={`${d.isCritical ? 'text-2xl font-extrabold' : 'text-lg font-bold'} whitespace-nowrap`}>
+              {formatBigNumber(d.value)}
             </div>
           )}
         </div>
@@ -488,39 +523,39 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Training Dummy DPS Telemetry */}
       {hud.dummyDps && !menuOpen && !sandboxOpen && !hud.missionResult && (
-        <div className="pointer-events-none fixed top-56 right-6 w-48 origin-top-right scale-125 border border-amber-400/25 bg-[#07080d]/88 px-3 py-2">
+        <div className="pointer-events-none fixed top-56 right-6 w-auto min-w-[230px] max-w-[90vw] origin-top-right scale-125 border border-amber-400/25 bg-[#07080d]/88 px-3.5 py-2.5">
           <div className="font-serif-jp text-[11px] font-bold tracking-widest text-amber-200">
             訓練カカシ DPS
           </div>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="font-mono-num text-xl font-extrabold leading-none text-white">
-              {Math.round(hud.dummyDps.dps).toLocaleString()}
+          <div className="mt-1 flex items-baseline justify-between gap-4">
+            <span className="font-mono-num text-xl font-extrabold leading-none text-white whitespace-nowrap">
+              {formatBigNumber(hud.dummyDps.dps)}
             </span>
             <span className="font-mono-num text-[9px] tracking-widest text-slate-400">DPS</span>
           </div>
-          <div className="mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1 text-[9px] text-slate-400">
+          <div className="mt-2 grid grid-cols-2 gap-x-5 gap-y-1.5 text-[9px] text-slate-400">
             <div>
               <div>連撃</div>
-              <div className="font-mono-num text-[11px] font-semibold text-slate-200">
-                {Math.round(hud.dummyDps.comboDamage).toLocaleString()}
+              <div className="font-mono-num text-[11px] font-semibold text-slate-200 whitespace-nowrap">
+                {formatBigNumber(hud.dummyDps.comboDamage)}
               </div>
             </div>
             <div>
               <div>被弾数</div>
-              <div className="font-mono-num text-[11px] font-semibold text-slate-200">
-                {hud.dummyDps.hits}
+              <div className="font-mono-num text-[11px] font-semibold text-slate-200 whitespace-nowrap">
+                {hud.dummyDps.hits.toLocaleString()}
               </div>
             </div>
             <div>
               <div>最大DPS</div>
-              <div className="font-mono-num text-[11px] font-semibold text-amber-300">
-                {Math.round(hud.dummyDps.peakDps).toLocaleString()}
+              <div className="font-mono-num text-[11px] font-semibold text-amber-300 whitespace-nowrap">
+                {formatBigNumber(hud.dummyDps.peakDps)}
               </div>
             </div>
             <div>
               <div>最大単発</div>
-              <div className="font-mono-num text-[11px] font-semibold text-orange-300">
-                {Math.round(hud.dummyDps.maxHit).toLocaleString()}
+              <div className="font-mono-num text-[11px] font-semibold text-orange-300 whitespace-nowrap">
+                {formatBigNumber(hud.dummyDps.maxHit)}
               </div>
             </div>
           </div>
@@ -763,7 +798,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 <span className="opacity-35 text-slate-400" aria-hidden="true">·</span>
                 <span className="font-mono-num">
                   <span className="font-semibold text-orange-400">創造</span>{' '}
-                  <strong className="font-bold text-white">{hud.createdObjectsCount.toLocaleString()}</strong>
+                  <strong className="font-bold text-white">{formatBigNumber(hud.createdObjectsCount)}</strong>
                   {hud.irenaDrainPerSec > 0 && (
                     <span className="ml-1 text-[10px] text-rose-300">(-{hud.irenaDrainPerSec}/s)</span>
                   )}

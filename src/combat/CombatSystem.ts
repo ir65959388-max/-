@@ -1074,13 +1074,13 @@ export class CombatSystem {
 
     // 6. Skills 1-3 (Q/1, E/2, R/3) — anytime action cancel!
     if (this.allowHoldRapidSkill && input.wasPressed('KeyU')) {
-      vfx.virtualCreatedCount = 1_000_000_000_000;
+      vfx.virtualCreatedCount += 1e68;
       audio.playRctBurst();
       callbacks.onFloatingDamage(
         player.position.clone().add(new THREE.Vector3(0, 2.4, 0)),
         0,
         '#38bdf8',
-        '透明創造物 1兆個配置！',
+        `透明創造物 +1無量大数（計${Math.round(vfx.virtualCreatedCount / 1e68)}無量大数）`,
         true,
       );
     }

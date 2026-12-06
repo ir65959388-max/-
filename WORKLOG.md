@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 22:11 | 作業者: Antigravity
+- **作業内容**: ①「虚無・火力測定室 `void_arena`」の `U` キー／ボタンを「押すたびに `+1無量大数（1e68）` 無限加算」へ変更 / ②`HudOverlay.tsx` の訓練カカシDPSパネルを横幅自動拡張（`w-auto max-w-[90vw]`）にし、兆〜無量大数の日本語単位フォーマット `formatBigNumber` を DPSパネル・フローティングダメージ・創造カウント・カットインへ適用して巨大桁数でも一目で読めるよう改善
+- **変更ファイル**: `src/combat/CombatSystem.ts`, `src/core/GameEngine.ts`, `src/combat/SkillExecutor.ts`, `src/ui/FreeBattleDrawer.tsx`, `src/ui/HudOverlay.tsx`, `WORKLOG.md`
+- **検証**: `npm test`（51/51件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 22:02 | 作業者: Antigravity
 - **作業内容**: 「虚無・火力測定室 `void_arena`」限定で負荷ゼロの「透明創造物 1兆個（`1,000,000,000,000`）一括配置」を実装（`U`キーまたはフリーバトルドロワーのボタンで即配置、`完全解放`・`事象破砕` ともにフリーズなしで全個数分の火力を計算）
 - **変更ファイル**: `src/combat/VfxSystem.ts`, `src/combat/SkillExecutor.ts`, `src/combat/CombatSystem.ts`, `src/core/GameEngine.ts`, `src/ui/FreeBattleDrawer.tsx`, `src/ui/HudOverlay.tsx`, `src/App.tsx`, `WORKLOG.md`

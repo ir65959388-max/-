@@ -785,8 +785,14 @@ export class SkillExecutor {
         const beamRadius = 1.85 * Math.min(5.0, 1 + absorbedCount * 0.15);
         const totalDmg = baseDmg * scaleBoost;
 
+        const absorbedLabel =
+          absorbedCount >= 1e68
+            ? `${(absorbedCount / 1e68).toLocaleString(undefined, { maximumFractionDigits: 2 })}無量大数`
+            : absorbedCount >= 1e12
+              ? `${(absorbedCount / 1e12).toLocaleString(undefined, { maximumFractionDigits: 2 })}兆`
+              : absorbedCount.toLocaleString();
         ctx.onCutin(
-          absorbedCount > 0 ? `創壊吸収 ×${absorbedCount.toLocaleString()}` : '混沌・収束照射',
+          absorbedCount > 0 ? `創壊吸収 ×${absorbedLabel}` : '混沌・収束照射',
           '完全解放（リリース）',
           '#f5d061',
         );

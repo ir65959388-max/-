@@ -397,9 +397,13 @@ export class GameEngine {
   public spawnVirtualCreationsMax(): void {
     if (this.currentArea.id !== 'void_arena') return;
     this.audio.unlock();
-    this.vfx.virtualCreatedCount = 1_000_000_000_000;
+    this.vfx.virtualCreatedCount += 1e68;
     this.audio.playRctBurst();
-    this.emitCutin('虚無・創造極限', '透明創造物 1兆個 配置', '#38bdf8');
+    this.emitCutin(
+      '虚無・創造極限',
+      `透明創造物 +1無量大数（計${Math.round(this.vfx.virtualCreatedCount / 1e68)}無量大数）`,
+      '#38bdf8',
+    );
     this.emitHudSnapshot();
   }
 

@@ -135,6 +135,7 @@ export class PostProcessPipeline {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private enabled = false;
+  private userEnabled = true;
 
   private renderTarget: THREE.WebGLRenderTarget | null = null;
   private composer: EffectComposer | null = null;
@@ -221,8 +222,12 @@ export class PostProcessPipeline {
     }
   }
 
+  public setUserEnabled(enabled: boolean): void {
+    this.userEnabled = enabled;
+  }
+
   public isEnabled(): boolean {
-    return this.enabled;
+    return this.enabled && this.userEnabled;
   }
 
   /**
@@ -394,7 +399,7 @@ export class PostProcessPipeline {
   }
 
   public render(): void {
-    if (this.enabled && this.composer) {
+    if (this.isEnabled() && this.composer) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);

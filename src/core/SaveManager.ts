@@ -2,8 +2,13 @@ import {
   CHARACTERS,
   CURSED_TOOLS,
   GRADE_NAMES,
+  type GraphicsQuality,
+  type MissionRank,
+  type MissionRecord,
   type SaveData,
 } from '../data';
+
+const RANK_ORDER: MissionRank[] = ['C', 'B', 'A', 'S', '特級'];
 
 const STORAGE_KEY = 'project_tobari_save_v1';
 
@@ -23,7 +28,10 @@ function createDefaultSave(): SaveData {
     charRefinement,
     clearedMissionIds: [],
     sfxVolume: 0.55,
+    graphicsQuality: 'high',
+    postProcessEnabled: true,
     unlockAllMissionsDebug: false,
+    missionRecords: {},
   };
 }
 
@@ -40,13 +48,26 @@ export class SaveManager {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return def;
       const parsed = JSON.parse(raw) as Partial<SaveData>;
+      const graphicsQuality: GraphicsQuality =
+        parsed.graphicsQuality === 'low' ||
+        parsed.graphicsQuality === 'medium' ||
+        parsed.graphicsQuality === 'high'
+          ? parsed.graphicsQuality
+          : def.graphicsQuality;
+      const postProcessEnabled =
+        typeof parsed.postProcessEnabled === 'boolean'
+          ? parsed.postProcessEnabled
+          : def.postProcessEnabled;
       const merged: SaveData = {
         ...def,
         ...parsed,
+        graphicsQuality,
+        postProcessEnabled,
         charRefinement: { ...def.charRefinement, ...(parsed.charRefinement ?? {}) },
         ownedToolIds: Array.from(new Set([...def.ownedToolIds, ...(parsed.ownedToolIds ?? [])])),
         equippedVowIds: (parsed.equippedVowIds ?? def.equippedVowIds).slice(0, 2),
         clearedMissionIds: parsed.clearedMissionIds ?? [],
+        missionRecords: { ...(parsed.missionRecords ?? {}) },
       };
       return merged;
     } catch {
@@ -69,7 +90,15 @@ export class SaveManager {
       ownedToolIds: [...this.data.ownedToolIds],
       equippedVowIds: [...this.data.equippedVowIds],
       clearedMissionIds: [...this.data.clearedMissionIds],
+      missionRecords: Object.fromEntries(
+        Object.entries(this.data.missionRecords).map(([k, v]) => [k, { ...v }]),
+      ),
     };
+  }
+
+  public getMissionRecord(missionId: string): MissionRecord | null {
+    const r = this.data.missionRecords[missionId];
+    return r ? { ...r } : null;
   }
 
   public getGradeName(): string {
@@ -149,17 +178,45 @@ export class SaveManager {
     this.save();
   }
 
+  public setGraphicsQuality(quality: GraphicsQuality): void {
+    this.data.graphicsQuality = quality;
+    this.save();
+  }
+
+  public setPostProcessEnabled(enabled: boolean): void {
+    this.data.postProcessEnabled = enabled;
+    this.save();
+  }
+
   public recordMissionVictory(params: {
     missionId: string;
     crystals: number;
     xp: number;
     dropToolId?: string;
     unlocksGradeIndex: number;
+    rank?: MissionRank;
+    elapsedSec?: number;
   }): { droppedToolName?: string; promotedGrade?: string } {
     this.data.crystals += params.crystals;
     this.data.xp += params.xp;
     if (!this.data.clearedMissionIds.includes(params.missionId)) {
       this.data.clearedMissionIds.push(params.missionId);
+    }
+
+    const prev = this.data.missionRecords[params.missionId];
+    const rank = params.rank;
+    const elapsed = params.elapsedSec;
+    if (prev || rank !== undefined || elapsed !== undefined) {
+      const prevRank: MissionRank = prev ? prev.bestRank : 'C';
+      const nextRank: MissionRank =
+        rank !== undefined && (!prev || RANK_ORDER.indexOf(rank) > RANK_ORDER.indexOf(prevRank)) ? rank : prevRank;
+      const prevTime = prev ? prev.bestTimeSec : Number.POSITIVE_INFINITY;
+      const bestTimeSec = elapsed !== undefined && elapsed >= 0 ? Math.min(prevTime, elapsed) : prevTime;
+      this.data.missionRecords[params.missionId] = {
+        bestRank: nextRank,
+        bestTimeSec: Number.isFinite(bestTimeSec) ? bestTimeSec : 0,
+        clears: (prev ? prev.clears : 0) + 1,
+      };
     }
 
     let promotedGrade: string | undefined;

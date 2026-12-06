@@ -21,18 +21,15 @@
 
 ---
 
-## 2. 現在のGit状態・完了済み改修（PR #2）
+## 2. 現在のGit状態・完了済み改修
 
-- **ベースブランチ**：`main`（`6cd1cdf`）
-- **作業ブランチ**：`feat/tobariv2-combat-domain-hud-overhaul`
-- **Pull Request #2（Open）**：`https://github.com/ir65959388-max/-/pull/2`
-- **PR #2 のコミット履歴**：
-  - `8b5ea6d` — **Phase D**：`ResourceDisposal.ts`（GPU破棄統一）・`CombatMetrics.ts`・`tsx --test` テスト基盤・11単体テスト
-  - `be7b34c` — **Phase A**：`PhysicsAABB.clipCameraPosition`・`PlayerController` スプリングアーム/ショルダーオフセット/インパルス/FOVパンチ・`PostProcessPipeline` 動的戦闘FX・`VfxSystem.spawnTelegraphGlint`/ハザード脈動・`CombatSystem` イベント/Cキー破壊パリィ計測・`GameEngine` スローモーション連動
-  - `4758d48` — **Phase B**：`DomainVisuals.ts`（全7領域3D演出・0.65s展開シェーダー・3D押し合いリグ）・`DomainSystem.ts`（`computeInitialClashState`）・`EnemyAI.ts`（`selectEnemyAttack`・予兆グリント・特級ボス第2形態強化）・Phase B単体テスト追加（計14テスト）
-  - `ec2ca2f` — **Phase C**：`TacticalCompass.tsx`・`MissionResultModal.tsx`・`HudOverlay.tsx` 刷新（二重ビネット抑止・被弾/低HP警告・敵頭上バー・黒閃収束バー・パリィバナー・呪具/縛りチップ・スキルCD表示）・`index.css` キーフレーム追加
-  - `59571aa` — `WORKLOG.md` 更新
-- **次作業開始時の運用**：PR #2 を `main` へマージしてから新ブランチを切る（または必要に応じて現状ブランチから分岐・積み増し）。
+- **ベースブランチ**：`main`（PR #2 マージ済み：`093876b`）
+- **作業ブランチ**：`feat/tobariv2-arch-combat-endgame-env`
+- **Wave 1〜4 コミット履歴**：
+  - `37e49cd` — **案4（構造分割・ビルド最適化）**：`CharacterModels.ts` (`entities/models/*`)・`StageArchitecture.ts` (`world/architecture/*`)・`VfxSystem.ts` (`combat/vfx/*`) を役割別モジュールへ分割。`vite.config.ts` へ Rolldown `manualChunks`（`three` / `ui-vendor`）を導入し、`tests/save_manager.test.ts`・`tests/vfx_and_domain.test.ts` を追加。
+  - `eec68df` — **案1（全6キャラ戦闘個性・CD調整）**：`CombatSystem.ts` (`getBlackFlashStreak`, `clampCooldowns`)・`SkillExecutor.ts`・`PlayerController.ts` (`isParkourBoostActive`)・`ShikigamiManager.ts` (`hasActiveDivineDog`) を強化し、`characters.json` の全21スキルCD・コストを調整。
+  - `870a86f` — **案2（エンドコンテンツ・DPS計測）**：`SaveManager.ts` (`getMissionRecord`, `MissionRecord`)・`missions.json`（全9任務：`m8` 連戦・`m9` 特級ボスラッシュ `MissionWaveSpec` / `WaveStatusHud`）・`DpsTracker.ts` (`DummyDpsSnapshot`)・`GameEngine.ts` (`resetDummyDps`, `spawnBossRushPresetSandbox`)・UI連携を実装。
+  - `c3476c6` — **案3（環境演出・品質設定）**：`EnvironmentFx.ts`（エリア別天候パーティクル）・`ImpactDecals.ts`（大技着弾クレーター痕）・`SaveManager` / `PostProcessPipeline` / `GameEngine` へ品質プリセット（`GraphicsQuality`: `high` / `medium` / `low`、`setGraphicsQuality` / `setPostProcessEnabled` / `setUserEnabled`）を追加。
 
 ---
 
@@ -46,23 +43,24 @@
   - 型：`EngineListeners`
   - クラス：`GameEngine`
     - 遷移・モード：`loadHub()`, `startMission(missionId)`, `loadFreeBattleArea(areaId)`, `setMenuOpen(open)`, `requestPointerLock()`
-    - セーブ・装備連携：`selectCharacter(charId)`, `equipTool(toolId)`, `buyTool(toolId)`, `upgradeRefinement(charId)`, `toggleVow(vowId)`, `addTestCrystals()`, `setUnlockAllMissionsDebug(enabled)`, `setSfxVolume(vol)`, `resetSave()`
-    - ハブ/サンドボックス：`fillDomainGaugeHub()`, `setIrenaWeaponForm(form)`, `setSandboxOption(patch)`, `restorePlayerVitalsSandbox()`, `spawnSandboxEnemy(enemyId)`, `clearSandboxEnemies()`, `dispose()`
-- **`src/core/SaveManager.ts`**（約188行）
-  - クラス：`SaveManager` (`save`, `getData`, `getGradeName`, `getRefinementLv`, `getRefinementCost`, `selectCharacter`, `equipTool`, `buyTool`, `upgradeRefinement`, `toggleVow`, `addTestCrystals`, `setUnlockAllMissionsDebug`, `setSfxVolume`, `recordMissionVictory`, `resetAll`)
+    - セーブ・装備・品質設定連携：`selectCharacter(charId)`, `equipTool(toolId)`, `buyTool(toolId)`, `upgradeRefinement(charId)`, `toggleVow(vowId)`, `addTestCrystals()`, `setUnlockAllMissionsDebug(enabled)`, `setSfxVolume(vol)`, `setGraphicsQuality(quality)`, `setPostProcessEnabled(enabled)`, `resetSave()`
+    - ハブ/サンドボックス：`fillDomainGaugeHub()`, `setIrenaWeaponForm(form)`, `setSandboxOption(patch)`, `restorePlayerVitalsSandbox()`, `spawnSandboxEnemy(enemyId)`, `spawnBossRushPresetSandbox()`, `resetDummyDps()`, `clearSandboxEnemies()`, `dispose()`
+- **`src/core/SaveManager.ts`**
+  - クラス：`SaveManager` (`save`, `getData`, `getGradeName`, `getRefinementLv`, `getRefinementCost`, `getMissionRecord`, `selectCharacter`, `equipTool`, `buyTool`, `upgradeRefinement`, `toggleVow`, `addTestCrystals`, `setUnlockAllMissionsDebug`, `setSfxVolume`, `setGraphicsQuality`, `setPostProcessEnabled`, `recordMissionVictory`, `resetAll`)
 - **`src/core/InputManager.ts`**（約227行）
   - クラス：`InputManager` (`bind`, `unbind`, `setMenuOpen`, `requestPointerLock`, `updateHoldTimers`, `isDown`, `wasPressed`, `wasReleased`, `getHoldTime`, `isMouseDown`, `wasMousePressed`, `consumeWheelDirection`, `consumeLookDelta`, `endFrame`)
 - **`src/core/AudioSynth.ts`**（約205行）
   - クラス：`AudioSynth` (`setVolume`, `unlock`, `playSlash`, `playHit`, `playBlackFlash`, `playSkillCast`, `playExplosion`, `playRctBurst`, `playRctTick`, `playGlassShatter`, `playDomainExpand`, `playChaosTransformStart`, `playChaosTransformPulse`, `playTobariDrop`, `playDash`, `playJump`, `playWingFlap`, `playDragonRoar`, `playUiClick`, `playWarning`)
 
-### `src/world/`（エリア・物理・ポストプロセス・帳・残穢）
+### `src/world/`（エリア・物理・ポストプロセス・環境・帳・残穢）
 - **`src/world/PhysicsAABB.ts`**（約287行）
   - 型：`WorldAABB`, `CollisionResult`
   - クラス：`PhysicsAABB` (`reset`, `addBox`, `removeBoxById`, `getBoxes`, `getHalfBound`, `getGroundHeightAt`, `resolveActor`, `findNearbyWallNormal`, `clipCameraPosition`)
-- **`src/world/PostProcessPipeline.ts`**（約419行）
+- **`src/world/PostProcessPipeline.ts`**
   - 型：`ImpactFlashKind` (`'black_flash' | 'parry' | 'dodge' | 'damage' | 'domain' | 'chaos'`), `CombatPostFxState`
-  - クラス：`PostProcessPipeline` (`isEnabled`, `setAreaMood`, `triggerImpactFlash`, `updateCombatFx`, `setSize`, `render`, `dispose`)
-- **`src/world/AreaBuilder.ts`**（約1,580行） / **`src/world/StageArchitecture.ts`**（約2,133行） / **`src/world/ProceduralTextures.ts`**（約743行）
+  - クラス：`PostProcessPipeline` (`isEnabled`, `setUserEnabled`, `setAreaMood`, `triggerImpactFlash`, `updateCombatFx`, `setSize`, `render`, `dispose`)
+- **`src/world/EnvironmentFx.ts`**（308行）：エリア別天候パーティクル（落ち葉・霧・小雨・灰）＆品質連動
+- **`src/world/AreaBuilder.ts`** / **`src/world/StageArchitecture.ts`**（26行、実体は `src/world/architecture/`：`SchoolBuildings.ts`, `StageMaterials.ts`, `StreetDetails.ts`, `UrbanArchitecture.ts`） / **`src/world/ProceduralTextures.ts`**
   - エクスポート（`AreaBuilder.ts`）：`HubStation`, `BuiltAreaResult`, `AreaBuilder.build(...)`
 - **`src/world/TobariSystem.ts`** / **`src/world/ZaneiSystem.ts`**
   - `TobariSystem` (`start`, `update`, `clear`)
@@ -72,12 +70,13 @@
 - **`src/combat/CombatMetrics.ts`**（約165行）
   - 型：`MissionRank` (`'特級' | 'S' | 'A' | 'B' | 'C'`), `CombatMetricsSnapshot`, `MissionRankEvaluation`
   - クラス：`CombatMetricsTracker` (`reset`, `recordDamageDealt`, `recordDamageTaken`, `recordBlackFlash`, `recordJustDodge`, `recordDestroyParry`, `recordChain`, `recordDomainExpanded`, `recordDomainShattered`, `getSnapshot`, `evaluateRank`)
-- **`src/combat/CombatSystem.ts`**（約1,579行）
+- **`src/combat/DpsTracker.ts`**（71行）：訓練カカシのリアルタイムDPS・総ダメージ・最大コンボ計測（`getSnapshot` → `DummyDpsSnapshot`）
+- **`src/combat/CombatSystem.ts`**
   - 型：`CombatFeedbackKind`, `CombatFeedbackEvent`, `CombatCallbacks`
   - クラス：`CombatSystem`
     - プロパティ：`metrics` (`CombatMetricsTracker`), `sandbox`, `hp`, `maxHp`, `ce`, `maxCe`, `domainGauge`, `zoneTimer`, `burnoutTimer`, `awakeningTimer`, `chaosTimer`, `chaosTransformTimer`, `hitstopTimer`, `chainCount`, `rctActive`, `destroyParryActiveTimer`, `destroyParryCooldown`
-    - 主メソッド：`reconfigure`, `recomputeStats`, `getMissionTimeLimit`, `getCrystalMultiplier`, `getEnemyAggroMultiplier`, `getOvertimeState`, `isRctDisabledByVow`, `isRctUnlocked`, `isLastStandActive`, `getActiveSkills`, `getSkillCooldowns`, `getBlackFlashReady`, `getBlackFlashWindowPct`, `getEquippedToolName`, `getVowStatuses`, `registerHitChain`, `canSpendCe`, `spendCe`, `receivePlayerDamage`, `update`, `switchIrenaWeaponForm`
-- **`src/combat/SkillExecutor.ts`**（約703行）
+    - 主メソッド：`reconfigure`, `recomputeStats`, `clampCooldowns`, `getBlackFlashStreak`, `getMissionTimeLimit`, `getCrystalMultiplier`, `getEnemyAggroMultiplier`, `getOvertimeState`, `isRctDisabledByVow`, `isRctUnlocked`, `isLastStandActive`, `getActiveSkills`, `getSkillCooldowns`, `getBlackFlashReady`, `getBlackFlashWindowPct`, `getEquippedToolName`, `getVowStatuses`, `registerHitChain`, `canSpendCe`, `spendCe`, `receivePlayerDamage`, `update`, `switchIrenaWeaponForm`
+- **`src/combat/SkillExecutor.ts`**
   - 型：`SkillContext` / クラス：`SkillExecutor` (`execute`)
 - **`src/combat/DomainVisuals.ts`**（約766行）
   - 型：`DomainPaletteConfig`, `DomainVisualRig`, `DomainClashRig`
@@ -86,31 +85,31 @@
   - 型：`ActiveDomain`, `InitialClashCalc`
   - 純粋関数：`computeInitialClashState(playerSpec, enemyDomain, refinementLv, inZone)`
   - クラス：`DomainSystem` (`captureBaseEnvironment`, `activateEnemyDomain`, `activatePlayerDomain`, `pushClashInput`, `shatterEnemyDomain`, `clearDomain`, `update`, `dispose`)
-- **`src/combat/VfxSystem.ts`**（約2,191行）
+- **`src/combat/VfxSystem.ts`**（939行、サブモジュール `src/combat/vfx/`：`IrenaVfx.ts`, `SkillVfx.ts`, `ImpactDecals.ts`, `VfxTypes.ts`）
   - 型：`ProjectileEntity`, `CreatedObjectEntity`, `TelegraphHazard`
   - 主メソッド：`spawnShockwave`, `spawnSparkBurst`, `spawnDebrisBurst`, `spawnMagicSigil`, `spawnTelegraphGlint`, `spawnRctBodySparkles`, `spawnRctPositiveBurst`, `spawnCleaveWeb`, `spawnLightningStrike`, `spawnCraterSlam`, `spawnSonicThrust`, `buildReversalRedMesh`, `spawnChaosReleaseBeam`, `spawnFlamePillar`, `spawnHollowPurpleCannon`, `spawnSlashArc`, `spawnHammerSlamVfx`, `spawnSpearThrustVfx`, `spawnChaosTransformPulse`, `spawnChaosTransformFinish`, `spawnChaosFeatherTrail`, `spawnBlackFlash`, `spawnSpatialCrack`, `spawnBeam`, `spawnExplosion`, `spawnChaosEaterDragon`, `spawnProjectile`, `spawnCreatedSword`, `getOrbitObjects`, `getPlantedObjects`, `popOrbitSword`, `updateOrbitObjects`, `spawnBlinkAfterimage`, `spawnWeaponMorphVfx`, `spawnChainResonanceArc`, `spawnDiveSmashVfx`, `spawnCreatedMonolith`, `spawnCreatedFeather`, `consumeAllCreatedObjects`, `spawnHazard`, `update`, `removeProjectileById`, `removeHazardById`, `clearAll`, `dispose`
 
 ### `src/entities/`（プレイヤー・敵AI・式神・モデル）
-- **`src/entities/PlayerController.ts`**（約780行）
-  - クラス：`PlayerController` (`setCharacter`, `dispose`, `setSpawn`, `setIrenaWeaponForm`, `triggerCameraShake`, `triggerCameraImpulse`, `triggerFovKick`, `triggerFovPunch`, `triggerAirSuspend`, `triggerSwing`, `getForwardVector`, `getCameraAimDirection`, `launchSkyward`, `update`)
+- **`src/entities/PlayerController.ts`**
+  - クラス：`PlayerController` (`setCharacter`, `dispose`, `setSpawn`, `setIrenaWeaponForm`, `isParkourBoostActive`, `triggerCameraShake`, `triggerCameraImpulse`, `triggerFovKick`, `triggerFovPunch`, `triggerAirSuspend`, `triggerSwing`, `getForwardVector`, `getCameraAimDirection`, `launchSkyward`, `update`)
 - **`src/entities/EnemyAI.ts`**（約934行）
   - 型：`EnemyInstance`（`lastAttack`, `windupFlashTimer`, `telegraphWarning`, `telegraphTimer`, `stunTimer`, `shellIntact`, `phase2` を含む）
   - 純粋関数：`selectEnemyAttack(spec, dist, phase2, lastAttack, rand?)`
   - クラス：`EnemyAIManager` (`spawn`, `launchEnemy`, `suspendAirborneEnemy`, `clearNonDummyEnemies`, `getBoss`, `getAliveCombatEnemies`, `getAllTargets`, `applyDamage`, `update`, `clear`)
-- **`src/entities/ShikigamiManager.ts`**（約271行）
-  - 型：`ShikigamiUnit`, `ShikigamiTarget` / クラス：`ShikigamiManager` (`getTauntPosition`, `spawnDivineDog`, `spawnNue`, `spawnRabbitEscape`, `spawnShadowClone`, `update`, `clear`)
-- **`src/entities/CharacterModels.ts`**（約2,538行）
+- **`src/entities/ShikigamiManager.ts`**
+  - 型：`ShikigamiUnit`, `ShikigamiTarget` / クラス：`ShikigamiManager` (`hasActiveDivineDog`, `getTauntPosition`, `spawnDivineDog`, `spawnNue`, `spawnRabbitEscape`, `spawnShadowClone`, `update`, `clear`)
+- **`src/entities/CharacterModels.ts`**（294行、サブモジュール `src/entities/models/`：`EnemyModels.ts`, `IrenaModel.ts`, `ModelPrimitives.ts`）
 
-### `src/data/` / `src/ui/` / `tests/`
-- **`src/data/types.ts`（約413行）＆ JSONカタログ**：
-  - 全6キャラ（`characters.json`）・敵11種（`enemies.json`）・エリア5種（`areas.json`）・任務7種（`missions.json`）・呪具6種（`cursed_tools.json`）・縛り5種（`binding_vows.json`）
-  - Phase C 追加型：`EnemyScreenMarker`, `CompassBlip`, `ParryBannerState`, `ActiveVowStatus`、拡張済み `MissionResultState`（`rank`, `rankComment`, `metrics`）、拡張済み `HudSnapshot`（`postProcessActive`, `blackFlashWindowPct`, `equippedToolName`, `activeVows`, `enemyMarkers`, `compassTargets`, `parryBanner`, `damageFlashAlpha`, `camYawDeg`）
+### `src/data/` / `src/ui/` / `tests/` / `vite.config.ts`
+- **`src/data/types.ts` ＆ JSONカタログ**：
+  - 全6キャラ（`characters.json`：全21スキルCD・コスト調整済み）・敵11種（`enemies.json`）・エリア5種（`areas.json`）・任務9種（`missions.json`：`m8` 連戦・`m9` 特級ボスラッシュ追加）・呪具6種（`cursed_tools.json`）・縛り5種（`binding_vows.json`）
+  - 追加型：`GraphicsQuality`, `MissionRecord`, `MissionWaveSpec`, `DummyDpsSnapshot`, `WaveStatusHud`, `EnemyScreenMarker`, `CompassBlip`, `ParryBannerState`, `ActiveVowStatus`、拡張済み `MissionResultState` / `HudSnapshot`
 - **`src/ui/`**：
-  - `HudOverlay.tsx`（約955行）, `TacticalCompass.tsx`, `MissionResultModal.tsx`, `HubMenuModal.tsx`（約667行）, `FreeBattleDrawer.tsx`（約247行）
-- **`tests/`（計14件合格）**：
-  - `tests/resource_disposal.test.ts`（4件）
-  - `tests/physics_aabb.test.ts`（5件）
-  - `tests/combat_and_data.test.ts`（5件：`Game data`, `CombatMetricsTracker`, `CombatSystem`, `computeInitialClashState`, `selectEnemyAttack`）
+  - `HudOverlay.tsx`, `TacticalCompass.tsx`, `MissionResultModal.tsx`, `HubMenuModal.tsx`, `FreeBattleDrawer.tsx`
+- **`vite.config.ts`**：
+  - Rolldown `manualChunks` 設定（`three` / `ui-vendor` 分割）により単一チャンク肥大化を解消
+- **`tests/`（計43件合格）**：
+  - `tests/resource_disposal.test.ts` / `tests/physics_aabb.test.ts` / `tests/combat_and_data.test.ts` / `tests/save_manager.test.ts` / `tests/vfx_and_domain.test.ts`
 
 ---
 
@@ -128,21 +127,15 @@
    - エリア構築・切替時は必ず `this.domain.clearDomain()` → `this.areaBuilder.build(...)` → `this.domain.captureBaseEnvironment()` の順で呼ぶ（順番が逆だと元の背景色・フォグ濃度の復元が壊れる）。
 5. **コンパス相対角の座標系（Three.js XZ右手系・`-Z` 北）**：
    - `camera.getWorldDirection` から水平前方向 `(fx, fz)`、右方向 `(rx, rz) = (-fz, fx)` を取り、方位角 `camYawDeg = ((radToDeg(atan2(fx, -fz)) % 360) + 360) % 360`、ターゲット相対角 `atan2(dx * rx + dz * rz, dx * fx + dz * fz)` とする（`0°` = 正面、`+90°` = 右、`-90°` = 左）。
-6. **スキルCD仕様の現状**：
-   - `CombatSystem.ts` は `this.skillCooldowns[i] = sk.cooldown` のデータ駆動および `HudOverlay.tsx` 側の CD プログレス表示まで配線済みだが、`src/data/characters.json` の全21スキルは現状すべて `cooldown: 0` に設定されている（バランス調整時に数値を入れればそのまま機能する）。
+6. **スキルCD仕様**：
+   - `src/data/characters.json` の全21スキルに CD・コストが設定済みで、`CombatSystem.clampCooldowns()` により安全にクランプされる。
 7. **巨大ファイル肥大化防止**：
-   - `CharacterModels.ts` (2,538行)・`VfxSystem.ts` (2,191行)・`StageArchitecture.ts` (2,133行)・`AreaBuilder.ts` (1,580行)・`CombatSystem.ts` (1,579行)・`GameEngine.ts` (1,330行) は既に大きいため、新機能は `DomainVisuals.ts` / `CombatMetrics.ts` / `TacticalCompass.tsx` のように独立モジュールへ分割する。
+   - `CharacterModels.ts` (`entities/models/*`)・`StageArchitecture.ts` (`world/architecture/*`)・`VfxSystem.ts` (`combat/vfx/*`) は役割別モジュールへ分割済み。`AreaBuilder.ts`・`CombatSystem.ts`・`GameEngine.ts` も新機能は独立モジュール（`EnvironmentFx.ts`, `DpsTracker.ts` 等）へ切り出す方針を維持する。
 
 ---
 
-## 5. 次の開発候補ロードマップ（再開時用）
+## 5. 次の開発候補（メンテナンス・磨き込みメモ）
 
-- **案1：全6キャラの戦闘個性・アクション深掘り（手触り第2弾）**
-  - 虎杖（逕庭拳の遅延2段インパクト・黒閃連鎖）、伏黒（式神連携）、五条（無下限押し返し・蒼/赫の吸引/吹っ飛ばし）、宿儺（斬撃連撃・竈チャージ）、甚爾（高速パルクール・呪具連撃）の底上げ＋`characters.json` のスキルCD・コスト調整。
-- **案2：やり込み＆エンドコンテンツ拡張**
-  - `SaveManager.ts` へ任務ごとの最高評価ランク（`特級/S/A/B/C`）・最速タイム保存を追加し、`HubMenuModal.tsx` に表示。
-  - 新任務・ウェーブ制連戦モード（特級呪霊連戦）＋ `FreeBattleDrawer.tsx` / 訓練カカシのリアルタイムDPS・コンボダメージ計測を追加。
-- **案3：ステージ環境演出 ＆ グラフィック品質設定**
-  - エリア別天候パーティクル（高専の夕暮れ落ち葉・少年院の霧・渋谷の小雨・新宿の灰）と大技着弾クレーター痕＋拠点メニュー設定タブへの品質プリセット（高/中/低・PostProcess ON/OFF）追加。
-- **案4：超巨大ファイル分割 ＆ ビルド最適化**
-  - `CharacterModels.ts` / `VfxSystem.ts` / `StageArchitecture.ts` の役割別分割・Vite チャンク分割（現状バンドル ~1.22MB 警告の解消）・テストカバレッジ拡張。
+- **実機プレイ・手触り微調整**：ブラウザ／実機での全6キャラ（特に `m8`/`m9` ウェーブ連戦・`characters.json` スキルCD・品質プリセット `high`/`medium`/`low`）のバランスと描画負荷確認。
+- **残存大型ファイルの段階的整理**：必要に応じて `AreaBuilder.ts` / `CombatSystem.ts` / `GameEngine.ts` のさらなる責務分離。
+- **UI/UX 細部の磨き込み**：任務記録（`MissionRecord`）や DPS 計測（`DpsTracker`）の視認性・フィードバック微調整。

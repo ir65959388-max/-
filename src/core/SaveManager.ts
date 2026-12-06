@@ -28,8 +28,8 @@ function createDefaultSave(): SaveData {
     charRefinement,
     clearedMissionIds: [],
     sfxVolume: 0.55,
-    graphicsQuality: 'high',
-    postProcessEnabled: true,
+    graphicsQuality: 'medium',
+    postProcessEnabled: false,
     unlockAllMissionsDebug: false,
     missionRecords: {},
   };

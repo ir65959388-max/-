@@ -555,7 +555,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Training Dummy DPS Telemetry */}
       {hud.dummyDps && !menuOpen && !sandboxOpen && !hud.missionResult && (
-        <div className="pointer-events-none fixed top-48 right-6 w-44 border border-amber-400/25 bg-[#07080d]/80 px-3 py-2 backdrop-blur-sm">
+        <div className="pointer-events-none fixed top-48 right-6 w-44 border border-amber-400/25 bg-[#07080d]/88 px-3 py-2">
           <div className="font-serif-jp text-[11px] font-bold tracking-widest text-amber-200">
             訓練カカシ DPS
           </div>

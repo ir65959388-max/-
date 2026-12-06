@@ -191,24 +191,24 @@ test('DpsTracker: ローリング窓・コンボ失効・ピーク', () => {
 
 test('setGraphicsQuality / setPostProcessEnabled: 永続化とフォールバック', () => {
   const sm = new SaveManager();
-  assert.equal(sm.getData().graphicsQuality, 'high');
-  assert.equal(sm.getData().postProcessEnabled, true);
+  assert.equal(sm.getData().graphicsQuality, 'medium');
+  assert.equal(sm.getData().postProcessEnabled, false);
 
   sm.setGraphicsQuality('low');
-  sm.setPostProcessEnabled(false);
+  sm.setPostProcessEnabled(true);
 
   const reloaded = new SaveManager();
   assert.equal(reloaded.getData().graphicsQuality, 'low');
-  assert.equal(reloaded.getData().postProcessEnabled, false);
+  assert.equal(reloaded.getData().postProcessEnabled, true);
 
-  reloaded.setGraphicsQuality('medium');
-  reloaded.setPostProcessEnabled(true);
+  reloaded.setGraphicsQuality('high');
+  reloaded.setPostProcessEnabled(false);
   const reloaded2 = new SaveManager();
-  assert.equal(reloaded2.getData().graphicsQuality, 'medium');
-  assert.equal(reloaded2.getData().postProcessEnabled, true);
+  assert.equal(reloaded2.getData().graphicsQuality, 'high');
+  assert.equal(reloaded2.getData().postProcessEnabled, false);
 
   reloaded2.resetAll();
   const afterReset = new SaveManager();
-  assert.equal(afterReset.getData().graphicsQuality, 'high');
-  assert.equal(afterReset.getData().postProcessEnabled, true);
+  assert.equal(afterReset.getData().graphicsQuality, 'medium');
+  assert.equal(afterReset.getData().postProcessEnabled, false);
 });

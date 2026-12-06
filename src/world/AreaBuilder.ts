@@ -795,15 +795,6 @@ export class AreaBuilder {
     this.addHorizonHazeRing(root, 124, 34, '#7d444d', 0.24);
     this.addMountainRidgeRing(root, 148, '#4a2f43', area.seed + 91, 1.38, 30);
     this.addHorizonHazeRing(root, 178, 46, '#9c544e', 0.2);
-    this.addAmbientParticles(root, updaters, {
-      count: 75,
-      spread: 68,
-      maxHeight: 16,
-      color: '#fcd34d',
-      size: 0.26,
-      riseSpeed: -0.45,
-      swayAmp: 0.9,
-    });
   }
 
   private buildNightMissionArea(
@@ -1007,16 +998,6 @@ export class AreaBuilder {
         barrier.castShadow = cast;
         root.add(barrier);
       }
-      // Drifting eerie mist particles in the Detention Yard
-      this.addAmbientParticles(root, updaters, {
-        count: 85,
-        spread: 100,
-        maxHeight: 14,
-        color: '#94a3b8',
-        size: 0.55,
-        riseSpeed: 0.25,
-        swayAmp: 1.1,
-      });
     }
 
     // 2. Specialized Multi-Part Composite Landmark Buildings

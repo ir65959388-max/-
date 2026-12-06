@@ -117,6 +117,7 @@ export class GameEngine {
   private damageFlashAlpha = 0;
   private parryBanner: { id: number; label: string; sublabel?: string; color: string } | null = null;
   private parryBannerTimer = 0;
+  private envTexture: THREE.Texture | null = null;
 
   constructor(container: HTMLElement, listeners: EngineListeners) {
     this.container = container;
@@ -124,15 +125,15 @@ export class GameEngine {
     this.isSoftwareGl = detectSoftwareWebGL();
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: false,
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setPixelRatio(1);
+    this.renderer.shadowMap.enabled = false;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
@@ -143,9 +144,10 @@ export class GameEngine {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    // Restrained IBL reflection so metals glint subtly without making matte stone/asphalt/cloth glossy
+    // Restrained IBL reflection (applied on High quality)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = null;
     this.scene.environmentIntensity = 0.22;
     pmrem.dispose();
 
@@ -520,19 +522,24 @@ export class GameEngine {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     let pixelRatio = 1;
     let shadows = false;
+    let enableIbl = false;
     if (q === 'low') {
       pixelRatio = 1;
       shadows = false;
+      enableIbl = false;
     } else if (q === 'medium') {
-      pixelRatio = this.isSoftwareGl ? 1 : Math.min(dpr, 1.25);
-      shadows = !this.isSoftwareGl;
+      pixelRatio = 1;
+      shadows = false;
+      enableIbl = false;
     } else {
       pixelRatio = this.isSoftwareGl ? 1 : Math.min(dpr, 1.5);
       shadows = !this.isSoftwareGl;
+      enableIbl = !this.isSoftwareGl;
     }
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.shadowMap.enabled = shadows;
     this.renderer.shadowMap.needsUpdate = true;
+    this.scene.environment = enableIbl ? this.envTexture : null;
     this.handleResize();
     this.environmentFx.setQuality(this.scene, q);
     this.postProcess.setUserEnabled(save.postProcessEnabled);
@@ -1184,9 +1191,9 @@ export class GameEngine {
     this.updatePostProcessFx(rawDt);
     this.input.endFrame();
 
-    // Throttled HUD snapshot push (~15fps to keep React lightweight)
+    // Throttled HUD snapshot push (~10fps to keep React lightweight)
     this.hudThrottle += rawDt;
-    if (this.hudThrottle >= 0.065) {
+    if (this.hudThrottle >= 0.1) {
       this.hudThrottle = 0;
       this.emitHudSnapshot();
     }
@@ -1203,7 +1210,9 @@ export class GameEngine {
     const locked = this.getLockedEnemy();
     let lockedScreen = { x: 50, y: 50, visible: false };
     if (locked) {
-      _projVec.copy(locked.position).add(new THREE.Vector3(0, 1.5 * locked.spec.scale, 0)).project(this.camera);
+      _projVec.copy(locked.position);
+      _projVec.y += 1.5 * locked.spec.scale;
+      _projVec.project(this.camera);
       if (_projVec.z < 1) {
         lockedScreen = {
           x: (_projVec.x * 0.5 + 0.5) * 100,
@@ -1472,10 +1481,11 @@ export class GameEngine {
     this.shikigami.clear();
     disposeTextureRecord(this.textures as unknown as Record<string, THREE.Texture>);
     this.postProcess.dispose();
-    if (this.scene.environment) {
-      this.scene.environment.dispose();
-      this.scene.environment = null;
+    if (this.envTexture) {
+      this.envTexture.dispose();
+      this.envTexture = null;
     }
+    this.scene.environment = null;
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

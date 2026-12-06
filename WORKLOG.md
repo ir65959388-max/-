@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 09:54 | 作業者: Antigravity
+- **作業内容**: FPS最優先の徹底軽量化を実施（`SaveManager.ts` の初期設定を `graphicsQuality: 'medium'`・`postProcessEnabled: false` へ変更、`GameEngine.ts` で WebGL `antialias: false`・`PCFShadowMap` 化・`low`/`medium` 時のシャドウ＆IBL(`RoomEnvironment`)無効化・HUD更新 10fps(100ms)化、`AreaBuilder.ts` の重複旧パーティクル削除、`HudOverlay.tsx` の残存 `backdrop-blur-sm` 除去、`tests/save_manager.test.ts` 更新）
+- **変更ファイル**: `src/core/SaveManager.ts`, `src/core/GameEngine.ts`, `src/world/AreaBuilder.ts`, `src/ui/HudOverlay.tsx`, `tests/save_manager.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（43/43件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 09:46 | 作業者: Antigravity
 - **作業内容**: 実機プレイ時のラグ解消のため描画・合成パイプラインを最適化（`PostProcessPipeline.ts` の 4x MSAA Offscreen RT 廃止＆`UnrealBloomPass` 半解像度化、`GameEngine.ts` の DPR 上限を Medium=1.25 / High=1.5 に抑制、`AreaBuilder.ts` のシャドウマップ 1024×1024 化＆高専拠点 `PointLight` 6→2個統合、`HudOverlay.tsx` の常時 `backdrop-blur` 除去によるコンポジタ負荷軽減）
 - **変更ファイル**: `src/world/PostProcessPipeline.ts`, `src/core/GameEngine.ts`, `src/world/AreaBuilder.ts`, `src/ui/HudOverlay.tsx`, `WORKLOG.md`

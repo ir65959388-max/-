@@ -813,7 +813,7 @@ export class SkillExecutor {
               enemies.launchEnemy(e, 15.0, 0.58);
             }
           }
-        }, 1420);
+        }, 960);
         break;
       }
     }

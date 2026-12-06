@@ -655,36 +655,36 @@ export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3
 
   // ==================== ARMORED NECK, SCALES & WING FINS ====================
   const neckGroup = new THREE.Group();
-  const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 7.4, 8.5, 8), obsidianMat);
+  const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 5.1, 8.5, 8), obsidianMat);
   neckCore.position.set(0, -4.6, 0);
   neckGroup.add(neckCore);
 
   // Layered scale plates & golden rings wrapping the neck
   for (let row = 0; row < 3; row++) {
     const y = -2.0 - row * 2.1;
-    const rad = 5.7 + row * 0.65;
-    const neckCollar = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.2, 6, 16), goldRibMat);
+    const rad = 3.9 + row * 0.45;
+    const neckCollar = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.18, 6, 16), goldRibMat);
     neckCollar.rotation.x = Math.PI / 2;
     neckCollar.position.y = y;
     neckGroup.add(neckCollar);
 
     for (let s = 0; s < 6; s++) {
       const a = (s / 6) * Math.PI * 2 + row * 0.45;
-      const scaleArmor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 0.7), scalePlateMat);
+      const scaleArmor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.7, 0.55), scalePlateMat);
       scaleArmor.position.set(Math.cos(a) * rad, y - 0.5, Math.sin(a) * rad);
       scaleArmor.rotation.y = -a + Math.PI / 2;
-      scaleArmor.rotation.x = 0.25;
+      scaleArmor.rotation.x = 0.22;
       neckGroup.add(scaleArmor);
     }
   }
 
   // Flared dragon shoulder wing-fins
   for (const sx of [-1, 1]) {
-    const wingSpire = new THREE.Mesh(new THREE.ConeGeometry(1.6, 9.5, 4), scalePlateMat);
-    wingSpire.position.set(sx * 6.4, -3.2, 0);
+    const wingSpire = new THREE.Mesh(new THREE.ConeGeometry(1.4, 8.8, 4), scalePlateMat);
+    wingSpire.position.set(sx * 4.8, -3.2, 0);
     wingSpire.rotation.z = sx * -1.05;
-    wingSpire.scale.set(0.35, 1.0, 1.45);
-    const wingTrim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 8.2, 0.35), goldRibMat);
+    wingSpire.scale.set(0.32, 1.0, 1.35);
+    const wingTrim = new THREE.Mesh(new THREE.BoxGeometry(0.22, 7.6, 0.32), goldRibMat);
     wingTrim.position.copy(wingSpire.position);
     wingTrim.rotation.copy(wingSpire.rotation);
     neckGroup.add(wingSpire, wingTrim);
@@ -698,50 +698,50 @@ export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3
   dragon.add(headGroup);
   ctx.scene.add(dragon);
 
-  ctx.spawnMagicSigil(origin, 12.5, '#f5d061', 1.85, false);
-  ctx.spawnShockwave(origin, '#f5d061', 1.8, 21.0, 1.05, false);
+  ctx.spawnMagicSigil(origin, 12.5, '#f5d061', 1.45, false);
+  ctx.spawnShockwave(origin, '#f5d061', 1.8, 21.0, 0.95, false);
   ctx.spawnSpatialCrack(origin.clone().add(new THREE.Vector3(0, 1.2, 0)), 5.2, '#f5d061');
-  ctx.spawnSparkBurst(origin.clone().add(new THREE.Vector3(0, 1.0, 0)), 40, '#f5d061', '#ffffff', 16, 11.0, 1.1);
+  ctx.spawnSparkBurst(origin.clone().add(new THREE.Vector3(0, 1.0, 0)), 40, '#f5d061', '#ffffff', 16, 11.0, 0.95);
 
   let chompTriggered = false;
 
-  // 2.35s total (~1.5x longer ground emergence & gaping-maw swallow window)
+  // 1.85s total (~0.5s shorter open-jaw hold than 2.35s)
   ctx.effects.push({
     obj: dragon,
-    life: 2.35,
-    maxLife: 2.35,
+    life: 1.85,
+    maxLife: 1.85,
     update: (dt, t) => {
-      if (t < 0.2) {
-        const p = t / 0.2;
+      if (t < 0.24) {
+        const p = t / 0.24;
         dragon.position.y = THREE.MathUtils.lerp(origin.y - 4.2, origin.y + 0.35, p);
         const open = THREE.MathUtils.lerp(0.95, 1.12, p);
         upperPivot.rotation.x = -open;
         lowerPivot.rotation.x = open;
-        dragon.rotation.y += dt * 0.55;
-      } else if (t < 0.6) {
-        const holdP = (t - 0.2) / 0.4;
-        dragon.position.y = origin.y + 0.35 + Math.sin(holdP * Math.PI * 3) * 0.3;
-        const pulseOpen = 1.12 + Math.sin(holdP * Math.PI * 2) * 0.06;
+        dragon.rotation.y += dt * 0.65;
+      } else if (t < 0.48) {
+        const holdP = (t - 0.24) / 0.24;
+        dragon.position.y = origin.y + 0.35 + Math.sin(holdP * Math.PI * 2) * 0.28;
+        const pulseOpen = 1.12 + Math.sin(holdP * Math.PI * 2) * 0.05;
         upperPivot.rotation.x = -pulseOpen;
         lowerPivot.rotation.x = pulseOpen;
-        throatRingOuter.rotation.z += dt * 2.2;
-        throatRingInner.rotation.z -= dt * 3.4;
-        mawCore.scale.setScalar(1.0 + Math.sin(holdP * Math.PI * 4) * 0.18);
-        dragon.rotation.y += dt * 0.45;
-      } else if (t < 0.78) {
-        const snapP = (t - 0.6) / 0.18;
+        throatRingOuter.rotation.z += dt * 2.4;
+        throatRingInner.rotation.z -= dt * 3.6;
+        mawCore.scale.setScalar(1.0 + Math.sin(holdP * Math.PI * 3) * 0.18);
+        dragon.rotation.y += dt * 0.5;
+      } else if (t < 0.68) {
+        const snapP = (t - 0.48) / 0.2;
         dragon.position.y = THREE.MathUtils.lerp(origin.y + 0.35, origin.y + 7.5, snapP);
         const shut = THREE.MathUtils.lerp(1.12, 0.04, Math.min(1, snapP * 1.4));
         upperPivot.rotation.x = -shut;
         lowerPivot.rotation.x = shut;
-        dragon.rotation.y += dt * 0.5;
-        if (!chompTriggered && snapP >= 0.35) {
+        dragon.rotation.y += dt * 0.55;
+        if (!chompTriggered && snapP >= 0.32) {
           chompTriggered = true;
           ctx.spawnShockwave(dragon.position.clone(), '#fde047', 1.6, 20.0, 0.65, true);
           ctx.spawnSparkBurst(dragon.position.clone(), 34, '#fde047', '#ffffff', 20, 10.5, 0.75);
         }
       } else {
-        const soarP = (t - 0.78) / 0.22;
+        const soarP = (t - 0.68) / 0.32;
         dragon.position.y += dt * 24.0;
         dragon.rotation.y += dt * 0.9;
         const fade = Math.max(0, 1 - soarP);

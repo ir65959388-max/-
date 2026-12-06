@@ -688,6 +688,12 @@ export class SkillExecutor {
         if (chainCount >= 4) {
           ctx.onCutin(`創壊連鎖 ×${chainCount}`, '破壊：事象破砕・共鳴', '#f5d061');
         }
+        if (chainCount > 0) {
+          vfx.spawnExplosion(wavePos, '#f5d061', Math.min(14, 7.5 + chainCount * 0.25), 0.55);
+          vfx.spawnShockwave(wavePos, '#fde047', 1.2, Math.min(22, 12 + chainCount * 0.35), 0.48, true);
+          audio.playExplosion(1.35);
+          player.triggerCameraShake(Math.min(0.85, 0.45 + chainCount * 0.015));
+        }
 
         aoeHit(wavePos, 10.5, baseDmg * (1 + Math.min(8, chainCount) * 0.06), '破壊：事象破砕', '#f5d061', {
           breaksShell: true,
@@ -695,7 +701,7 @@ export class SkillExecutor {
           stunDuration: 1.0,
         });
 
-        // Chain Resonance lightning links & escalating explosions across all created objects!
+        // Chain Resonance damage across all created objects, with ultra-light VFX capped at 3 bursts
         let prevPos = wavePos;
         for (let i = 0; i < detonated.length; i++) {
           const obj = detonated[i];
@@ -705,11 +711,11 @@ export class SkillExecutor {
                   .clone()
                   .add(new THREE.Vector3((Math.random() - 0.5) * 3.5, 1.2, (Math.random() - 0.5) * 3.5))
               : obj.position.clone();
-          vfx.spawnChainResonanceArc(prevPos, burstPos, i % 2 === 0 ? '#f5d061' : '#ffffff');
+          if (i < 3) {
+            vfx.spawnChainResonanceArc(prevPos, burstPos, i % 2 === 0 ? '#f5d061' : '#ffffff');
+            vfx.spawnShockwave(burstPos, '#fde047', 0.5, 6.5, 0.32, true);
+          }
           prevPos = burstPos;
-          vfx.spawnSpatialCrack(burstPos.clone().add(new THREE.Vector3(0, 1.4, 0)), 2.5, '#fde047');
-          vfx.spawnExplosion(burstPos, '#d4af37', 7.2, 0.52);
-          vfx.spawnDebrisBurst(burstPos, 6, '#11131a', '#f5d061', 12, 0.8);
           aoeHit(burstPos, 7.6, baseDmg * 0.52 * chainMult, `創壊連鎖 ×${i + 1}`, '#fde047', {
             breaksShell: true,
             ignoreDefense: true,

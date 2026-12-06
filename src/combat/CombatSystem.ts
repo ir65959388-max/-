@@ -2156,8 +2156,10 @@ export class CombatSystem {
     for (const obj of planted) {
       if (obj.position.distanceTo(center) <= 16) {
         resCount++;
-        vfx.spawnChainResonanceArc(prevPos ?? center, obj.position, '#fde047');
-        vfx.spawnShockwave(obj.position, '#f5d061', 0.45, 5.8, 0.36, true);
+        if (resCount <= 3) {
+          vfx.spawnChainResonanceArc(prevPos ?? center, obj.position, '#fde047');
+          vfx.spawnShockwave(obj.position, '#f5d061', 0.45, 5.8, 0.36, true);
+        }
         prevPos = obj.position;
 
         for (const e of enemies.getAllTargets()) {

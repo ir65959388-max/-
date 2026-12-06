@@ -25,6 +25,20 @@ const QUALITY_SCALE: Record<FxQuality, number> = {
 
 function getWeatherPreset(areaId: string): WeatherPreset {
   switch (areaId) {
+    case 'void_arena':
+      return {
+        baseCount: 0,
+        size: 0.2,
+        opacity: 0,
+        additive: false,
+        palette: ['#ffffff'],
+        vxBase: 0,
+        vyBase: 0,
+        vzBase: 0,
+        swayAmp: 0,
+        swayFreq: 0,
+        shape: 'mote',
+      };
     case 'hub_jujutsu_high':
       return {
         baseCount: 160,

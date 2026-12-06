@@ -161,5 +161,27 @@
       [0, 0.8, -16],
       [0, 0.8, -36]
     ]
+  },
+  {
+    "id": "void_arena",
+    "name": "虚無・火力測定室",
+    "subtitle": "超軽量・障害物ゼロのダメージ検証空間",
+    "size": 160,
+    "isHub": false,
+    "timeOfDay": "night",
+    "skyColor": "#06080d",
+    "horizonColor": "#06080d",
+    "fogColor": "#06080d",
+    "fogDensity": 0.0,
+    "tobariFogDensity": 0.0,
+    "groundColor": "#0c1018",
+    "keyLightColor": "#e2e8f0",
+    "keyLightIntensity": 1.35,
+    "hemiSkyColor": "#475569",
+    "hemiGroundColor": "#0f172a",
+    "spawnPoint": [0, 0, 22],
+    "seed": 777,
+    "landmarks": [],
+    "zaneiWaypoints": []
   }
 ]

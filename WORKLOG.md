@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 21:31 | 作業者: Antigravity
+- **作業内容**: 火力測定特化の超軽量ステージ＆創造物爆発の軽量化を実装（①フリーバトルに何もない「虚無・火力測定室 `void_arena`」を追加：建物・木・環境パーティクルゼロ、床＋グリッド＋訓練カカシのみ / ②`destroy_resonance` と `triggerCreationResonance` の大量誘爆時VFXを中央の大閃光＋個別最大3発に制限し、ダメージは全弾通しつつ描画負荷を大幅削減）
+- **変更ファイル**: `src/data/areas.json`, `src/world/AreaBuilder.ts`, `src/world/EnvironmentFx.ts`, `src/combat/SkillExecutor.ts`, `src/combat/CombatSystem.ts`, `tests/combat_and_data.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（51/51件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 21:25 | 作業者: Antigravity
 - **作業内容**: ①訓練カカシDPSパネルに「最大単発ダメージ（`maxHit`）」を追加し、2×2グリッドで `最大DPS` と `最大単発` が重ならず見やすい表示へ改善 / ②いれーな創造物の自然消滅寿命を延長（浮遊剣・黒碑 `35s→90s`、羽 `28s→60s`）し、大量創造中に初期設置分が急激に消える現象を解消
 - **変更ファイル**: `src/data/types.ts`, `src/combat/DpsTracker.ts`, `src/ui/HudOverlay.tsx`, `src/combat/VfxSystem.ts`, `tests/save_manager.test.ts`, `WORKLOG.md`

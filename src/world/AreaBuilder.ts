@@ -124,6 +124,44 @@ export class AreaBuilder {
     const hubStations: HubStation[] = [];
     const updaters: ((dt: number, elapsed: number) => void)[] = [];
 
+    if (area.id === 'void_arena') {
+      scene.background = new THREE.Color(area.skyColor);
+      scene.fog = new THREE.FogExp2(area.fogColor, 0);
+
+      const hemiLight = new THREE.HemisphereLight(area.hemiSkyColor, area.hemiGroundColor, 1.15);
+      root.add(hemiLight);
+      const keyLight = new THREE.DirectionalLight(area.keyLightColor, area.keyLightIntensity);
+      keyLight.position.set(24, 48, 24);
+      root.add(keyLight);
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(area.size, area.size),
+        new THREE.MeshLambertMaterial({ color: area.groundColor }),
+      );
+      floor.rotation.x = -Math.PI / 2;
+      root.add(floor);
+
+      const grid = new THREE.GridHelper(area.size, 32, '#334155', '#1e293b');
+      grid.position.y = 0.02;
+      root.add(grid);
+
+      const skyMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(240, 12, 8),
+        new THREE.MeshBasicMaterial({ color: area.skyColor, side: THREE.BackSide }),
+      );
+      root.add(skyMesh);
+      scene.add(root);
+
+      return {
+        root,
+        hubStations,
+        keyLight,
+        hemiLight,
+        skyMesh,
+        update: () => {},
+      };
+    }
+
     const isShinjuku = area.id === 'shinjuku_showdown';
     const mats = createStageMaterials(this.textures, isShinjuku);
 

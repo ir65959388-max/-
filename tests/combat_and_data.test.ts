@@ -22,7 +22,7 @@ import { selectEnemyAttack } from '../src/entities/EnemyAI';
 test('Game data catalogs are complete and cross-references resolve validly', () => {
   assert.equal(CHARACTERS.length, 6);
   assert.equal(ENEMIES.length, 15);
-  assert.equal(AREAS.length, 5);
+  assert.equal(AREAS.length, 6);
   assert.equal(MISSIONS.length, 13);
   assert.equal(CURSED_TOOLS.length, 6);
   assert.equal(BINDING_VOWS.length, 5);

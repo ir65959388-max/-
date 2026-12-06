@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 21:41 | 作業者: Antigravity
+- **作業内容**: 「虚無・火力測定室 `void_arena`」限定で `Q` / `E` 長押し時のクールタイムを `0`（毎フレーム発動＝60fps時毎秒60回）へ超高速化
+- **変更ファイル**: `src/combat/CombatSystem.ts`, `WORKLOG.md`
+- **検証**: `npm test`（51/51件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 21:34 | 作業者: Antigravity
 - **作業内容**: 「虚無・火力測定室 `void_arena`」限定で `Q` / `E`（`1` / `2`）キー長押しによる高速連射（CT上限 `0.06s`＝毎秒約16回）を実装
 - **変更ファイル**: `src/combat/CombatSystem.ts`, `src/core/GameEngine.ts`, `WORKLOG.md`

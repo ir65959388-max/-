@@ -1108,7 +1108,7 @@ export class CombatSystem {
             this.triggerCreationResonance(player.position, missionTime, enemies, vfx, audio, callbacks);
           } else {
             this.skillCooldowns[i] =
-              this.allowHoldRapidSkill && i < 2 ? Math.min(0.06, sk.cooldown) : sk.cooldown;
+              this.allowHoldRapidSkill && i < 2 ? 0 : sk.cooldown;
           }
           this.addDomainGauge(8);
           let gojoBlueCharged = false;

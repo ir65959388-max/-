@@ -779,7 +779,7 @@ export class SkillExecutor {
         ctx.onCutin('混沌・破壊顕現', '混沌喰い（カオス・イーター）', '#d4af37');
         const originPos = player.position.clone();
         vfx.spawnChaosEaterDragon(originPos);
-        player.launchSkyward(9.0);
+        player.launchSkyward(10.5);
         player.flightActive = true;
         player.triggerCameraShake(0.65);
         audio.playDragonRoar();
@@ -798,7 +798,7 @@ export class SkillExecutor {
         });
 
         window.setTimeout(() => {
-          player.launchSkyward(20.0);
+          player.launchSkyward(27.5);
           player.triggerCameraShake(0.78);
           audio.playExplosion(1.2);
           for (const e of enemies.getAllTargets()) {

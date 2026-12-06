@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 10:58 | 作業者: Antigravity
+- **作業内容**: 「混沌喰い（カオス・イーター）」の首から先の胴体節・背びれを追加し、より高空まで打ち上げるように調整（`IrenaVfx.ts` で4節の蛇腹胴体・金リング・背びれを追加し噛砕後の上昇高度・速度を強化 / `SkillExecutor.ts` で打ち上げ初速を20.0→27.5へ引き上げ）
+- **変更ファイル**: `src/combat/vfx/IrenaVfx.ts`, `src/combat/SkillExecutor.ts`, `WORKLOG.md`
+- **検証**: `npm test`（46/46件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 10:54 | 作業者: Antigravity
 - **作業内容**: 「混沌喰い（カオス・イーター）」の首を細く引き締め（半径約3割減）、開口待機時間を0.5秒短縮（`IrenaVfx.ts` で合計2.35s→1.85s、首・鱗リングをスリム化 / `SkillExecutor.ts` の噛砕追撃タイミングを1420ms→960msへ同期）
 - **変更ファイル**: `src/combat/vfx/IrenaVfx.ts`, `src/combat/SkillExecutor.ts`, `WORKLOG.md`

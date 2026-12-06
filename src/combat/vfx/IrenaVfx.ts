@@ -678,6 +678,27 @@ export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3
     }
   }
 
+  // Extended lower serpentine dragon torso & dorsal spines emerging from deep below
+  for (let seg = 0; seg < 4; seg++) {
+    const segY = -10.5 - seg * 4.2;
+    const segRadTop = 4.9 - seg * 0.45;
+    const segRadBot = 4.6 - seg * 0.55;
+    const offsetX = Math.sin(seg * 0.85) * 1.1;
+    const offsetZ = Math.cos(seg * 0.85) * 1.1;
+    const bodySeg = new THREE.Mesh(
+      new THREE.CylinderGeometry(segRadTop, segRadBot, 4.8, 8),
+      seg % 2 === 0 ? obsidianMat : scalePlateMat,
+    );
+    bodySeg.position.set(offsetX, segY, offsetZ);
+    const bodyRing = new THREE.Mesh(new THREE.TorusGeometry(segRadTop + 0.12, 0.16, 6, 14), goldRibMat);
+    bodyRing.rotation.x = Math.PI / 2;
+    bodyRing.position.set(offsetX, segY + 1.4, offsetZ);
+    const dorsalFin = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.0, 4), scalePlateMat);
+    dorsalFin.position.set(offsetX, segY, offsetZ - segRadTop - 0.6);
+    dorsalFin.rotation.x = -Math.PI * 0.42;
+    neckGroup.add(bodySeg, bodyRing, dorsalFin);
+  }
+
   // Flared dragon shoulder wing-fins
   for (const sx of [-1, 1]) {
     const wingSpire = new THREE.Mesh(new THREE.ConeGeometry(1.4, 8.8, 4), scalePlateMat);
@@ -730,7 +751,7 @@ export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3
         dragon.rotation.y += dt * 0.5;
       } else if (t < 0.68) {
         const snapP = (t - 0.48) / 0.2;
-        dragon.position.y = THREE.MathUtils.lerp(origin.y + 0.35, origin.y + 7.5, snapP);
+        dragon.position.y = THREE.MathUtils.lerp(origin.y + 0.35, origin.y + 11.5, snapP);
         const shut = THREE.MathUtils.lerp(1.12, 0.04, Math.min(1, snapP * 1.4));
         upperPivot.rotation.x = -shut;
         lowerPivot.rotation.x = shut;
@@ -742,7 +763,7 @@ export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3
         }
       } else {
         const soarP = (t - 0.68) / 0.32;
-        dragon.position.y += dt * 24.0;
+        dragon.position.y += dt * 34.0;
         dragon.rotation.y += dt * 0.9;
         const fade = Math.max(0, 1 - soarP);
         dragon.scale.setScalar(Math.max(0.08, fade));

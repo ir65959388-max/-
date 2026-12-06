@@ -65,6 +65,7 @@ export class VfxSystem {
   private effects: TransientEffect[] = [];
   public projectiles: ProjectileEntity[] = [];
   public createdObjects: CreatedObjectEntity[] = [];
+  public virtualCreatedCount = 0;
   public hazards: TelegraphHazard[] = [];
   private nextId = 1;
 
@@ -766,6 +767,16 @@ export class VfxSystem {
     }
   }
 
+  public getTotalCreatedCount(): number {
+    return this.createdObjects.length + this.virtualCreatedCount;
+  }
+
+  public consumeVirtualCreatedCount(): number {
+    const count = this.virtualCreatedCount;
+    this.virtualCreatedCount = 0;
+    return count;
+  }
+
   public consumeAllCreatedObjects(visualPullTarget?: THREE.Vector3): CreatedObjectEntity[] {
     const items = [...this.createdObjects];
     for (const item of items) {
@@ -925,6 +936,7 @@ export class VfxSystem {
     this.effects.length = 0;
     this.projectiles = [];
     this.createdObjects = [];
+    this.virtualCreatedCount = 0;
     this.hazards = [];
   }
 

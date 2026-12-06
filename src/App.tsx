@@ -132,6 +132,7 @@ export default function App() {
           onClearEnemies={() => engineRef.current?.clearSandboxEnemies()}
           onResetDummyDps={() => engineRef.current?.resetDummyDps()}
           onSpawnBossRush={() => engineRef.current?.spawnBossRushPresetSandbox()}
+          onSpawnVirtualCreations={() => engineRef.current?.spawnVirtualCreationsMax()}
           onSwitchArea={(areaId) => {
             engineRef.current?.loadFreeBattleArea(areaId);
             closeSandbox();

@@ -682,11 +682,12 @@ export class SkillExecutor {
         player.triggerCameraShake(0.48);
 
         const detonated = vfx.consumeAllCreatedObjects();
-        const chainCount = detonated.length;
+        const virtualCount = vfx.consumeVirtualCreatedCount();
+        const chainCount = detonated.length + virtualCount;
         const chainMult = 1 + Math.min(16, chainCount) * 0.14;
 
         if (chainCount >= 4) {
-          ctx.onCutin(`創壊連鎖 ×${chainCount}`, '破壊：事象破砕・共鳴', '#f5d061');
+          ctx.onCutin(`創壊連鎖 ×${chainCount.toLocaleString()}`, '破壊：事象破砕・共鳴', '#f5d061');
         }
         if (chainCount > 0) {
           vfx.spawnExplosion(wavePos, '#f5d061', Math.min(14, 7.5 + chainCount * 0.25), 0.55);
@@ -720,6 +721,13 @@ export class SkillExecutor {
             breaksShell: true,
             ignoreDefense: true,
             stunDuration: 0.45,
+          });
+        }
+        if (virtualCount > 0) {
+          aoeHit(wavePos, 14, baseDmg * 0.52 * chainMult * virtualCount, `虚無・創壊 ×${virtualCount.toLocaleString()}`, '#fde047', {
+            breaksShell: true,
+            ignoreDefense: true,
+            stunDuration: 1.5,
           });
         }
         break;
@@ -767,17 +775,18 @@ export class SkillExecutor {
       // IRENA CHAOS E: 完全解放（リリース） — Convergence Tethers + Colossal Gold-Black Spiral Chaos Cannon!
       case 'chaos_release': {
         const absorbed = vfx.consumeAllCreatedObjects(origin);
-        const absorbedCount = absorbed.length;
+        const virtualCount = vfx.consumeVirtualCreatedCount();
+        const absorbedCount = absorbed.length + virtualCount;
         for (const obj of absorbed) {
           vfx.spawnChainResonanceArc(obj.position, origin, '#fde047');
         }
         const scaleBoost = 1 + absorbedCount * 0.22;
-        const beamLength = 34 + absorbedCount * 2.2;
+        const beamLength = Math.min(500, 34 + absorbedCount * 2.2);
         const beamRadius = 1.85 * Math.min(5.0, 1 + absorbedCount * 0.15);
         const totalDmg = baseDmg * scaleBoost;
 
         ctx.onCutin(
-          absorbedCount > 0 ? `創壊吸収 ×${absorbedCount}` : '混沌・収束照射',
+          absorbedCount > 0 ? `創壊吸収 ×${absorbedCount.toLocaleString()}` : '混沌・収束照射',
           '完全解放（リリース）',
           '#f5d061',
         );

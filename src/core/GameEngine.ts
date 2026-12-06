@@ -394,6 +394,15 @@ export class GameEngine {
     this.emitHudSnapshot();
   }
 
+  public spawnVirtualCreationsMax(): void {
+    if (this.currentArea.id !== 'void_arena') return;
+    this.audio.unlock();
+    this.vfx.virtualCreatedCount = 1_000_000_000_000;
+    this.audio.playRctBurst();
+    this.emitCutin('虚無・創造極限', '透明創造物 1兆個 配置', '#38bdf8');
+    this.emitHudSnapshot();
+  }
+
   public loadFreeBattleArea(areaId: string): void {
     this.audio.unlock();
     const area = getAreaById(areaId);
@@ -1496,7 +1505,7 @@ export class GameEngine {
               ).toFixed(2),
             )
           : 0,
-      createdObjectsCount: this.vfx.createdObjects.length,
+      createdObjectsCount: this.vfx.getTotalCreatedCount(),
       orbitObjectsCount: this.vfx.getOrbitObjects().length,
       plantedObjectsCount: this.vfx.getPlantedObjects().length,
       destructionMass: this.combat.destructionMass,

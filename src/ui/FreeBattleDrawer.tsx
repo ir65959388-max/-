@@ -15,6 +15,7 @@ interface FreeBattleDrawerProps {
   onSwitchArea: (areaId: string) => void;
   onResetDummyDps: () => void;
   onSpawnBossRush: () => void;
+  onSpawnVirtualCreations?: () => void;
 }
 
 export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
@@ -30,6 +31,7 @@ export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
   onSwitchArea,
   onResetDummyDps,
   onSpawnBossRush,
+  onSpawnVirtualCreations,
 }) => {
   if (!open) return null;
 
@@ -165,6 +167,14 @@ export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
               );
             })}
           </div>
+          {currentAreaId === 'void_arena' && onSpawnVirtualCreations && (
+            <button
+              onClick={onSpawnVirtualCreations}
+              className="mt-2.5 w-full clip-chamfer-sm border border-sky-400/55 bg-sky-500/18 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-sky-500/30 transition-colors cursor-pointer"
+            >
+              透明創造物を一気に 1兆個 配置（Uキーでも可）
+            </button>
+          )}
         </section>
 
         {/* 2. Enemy Spawner */}

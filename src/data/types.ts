@@ -254,6 +254,7 @@ export interface SaveData {
   xp: number;
   gradeIndex: number;
   selectedCharId: string;
+  assistCharId: string;
   equippedToolId: string;
   equippedVowIds: string[];
   ownedToolIds: string[];
@@ -352,6 +353,16 @@ export interface SandboxState {
   freezeAi: boolean;
 }
 
+export interface AssistHudState {
+  charId: string;
+  name: string;
+  accent: string;
+  skillName: string;
+  cooldown: number;
+  maxCooldown: number;
+  ready: boolean;
+}
+
 export interface HudSnapshot {
   mode: 'hub' | 'mission';
   areaId: string;
@@ -406,6 +417,7 @@ export interface HudSnapshot {
     maxCooldown: number;
     canCast: boolean;
   }[];
+  assist: AssistHudState | null;
   ultimateName: string;
   ultimateReady: boolean;
   boss: {

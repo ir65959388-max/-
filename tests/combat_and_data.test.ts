@@ -14,14 +14,15 @@ import {
 } from '../src/data';
 import { CombatMetricsTracker } from '../src/combat/CombatMetrics';
 import { CombatSystem } from '../src/combat/CombatSystem';
+import { getAssistMeta } from '../src/combat/AssistSystem';
 import { computeInitialClashState } from '../src/combat/DomainSystem';
 import { selectEnemyAttack } from '../src/entities/EnemyAI';
 
 test('Game data catalogs are complete and cross-references resolve validly', () => {
   assert.equal(CHARACTERS.length, 6);
-  assert.equal(ENEMIES.length, 11);
+  assert.equal(ENEMIES.length, 15);
   assert.equal(AREAS.length, 5);
-  assert.equal(MISSIONS.length, 9);
+  assert.equal(MISSIONS.length, 12);
   assert.equal(CURSED_TOOLS.length, 6);
   assert.equal(BINDING_VOWS.length, 5);
 
@@ -194,4 +195,28 @@ test('Gojo infinityBarrier, Toji parkour_master and Yuji blackFlashStreak mechan
   yuji.recomputeStats(true);
   assert.equal(yuji.getBlackFlashStreak(), 0);
   assert.equal(yuji.zoneTimer, 0);
+});
+
+test('Assist metadata covers all 6 characters and sorcerer trial bosses select valid attacks', () => {
+  for (const c of CHARACTERS) {
+    const meta = getAssistMeta(c.id);
+    assert.ok(meta.skillName.length > 0, `Missing assist skillName for ${c.id}`);
+    assert.ok(meta.summary.length > 0, `Missing assist summary for ${c.id}`);
+    assert.ok(meta.maxCooldown >= 8, `Assist cooldown too low for ${c.id}`);
+  }
+
+  for (const bossId of ['boss_yuji', 'boss_megumi', 'boss_toji', 'boss_gojo']) {
+    const boss = getEnemyById(bossId);
+    assert.equal(boss.isBoss, true);
+    const closePick = selectEnemyAttack(boss, 3.5, true, null, () => 0.35);
+    const farPick = selectEnemyAttack(boss, 18, true, null, () => 0.85);
+    assert.ok(closePick && boss.attacks.includes(closePick), `Invalid close pick for ${bossId}: ${closePick}`);
+    assert.ok(farPick && boss.attacks.includes(farPick), `Invalid far pick for ${bossId}: ${farPick}`);
+  }
+
+  const gojoBoss = getEnemyById('boss_gojo');
+  for (const r of [0, 0.3, 0.7, 0.99]) {
+    const picked = selectEnemyAttack(gojoBoss, 12, true, 'gojo_hollow_purple', () => r);
+    assert.notEqual(picked, 'gojo_hollow_purple');
+  }
 });

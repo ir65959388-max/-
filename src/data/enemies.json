@@ -232,5 +232,87 @@
       "openBarrier": true,
       "tickDamage": 138
     }
+  },
+  {
+    "id": "boss_yuji",
+    "name": "虎杖 悠仁〔特級模擬〕",
+    "grade": "特級模擬戦",
+    "isBoss": true,
+    "isDummy": false,
+    "isCurse": false,
+    "maxHp": 4400,
+    "atk": 185,
+    "speed": 12.6,
+    "scale": 1.08,
+    "color": "#111827",
+    "accentColor": "#dc2626",
+    "attacks": ["yuji_divergent_combo", "yuji_black_flash_dash", "high_speed_rush"],
+    "domain": null
+  },
+  {
+    "id": "boss_megumi",
+    "name": "伏黒 恵〔十種影法術〕",
+    "grade": "特級模擬戦",
+    "isBoss": true,
+    "isDummy": false,
+    "isCurse": false,
+    "maxHp": 4200,
+    "atk": 175,
+    "speed": 11.4,
+    "scale": 1.08,
+    "color": "#0f172a",
+    "accentColor": "#3b82f6",
+    "attacks": ["megumi_nue_bolt", "megumi_shadow_strike", "omni_ce_orbs"],
+    "domain": {
+      "id": "boss_chimera_shadow_garden",
+      "name": "嵌合暗翳庭",
+      "theme": "shadow",
+      "duration": 15,
+      "cooldown": 38,
+      "clashPower": 78,
+      "openBarrier": false,
+      "tickDamage": 72
+    }
+  },
+  {
+    "id": "boss_toji",
+    "name": "伏黒 甚爾〔天与の暴君〕",
+    "grade": "特級・天与呪縛",
+    "isBoss": true,
+    "isDummy": false,
+    "isCurse": false,
+    "maxHp": 6800,
+    "atk": 235,
+    "speed": 14.2,
+    "scale": 1.15,
+    "color": "#18181b",
+    "accentColor": "#a855f7",
+    "attacks": ["toji_playful_smash", "toji_chain_pull", "high_speed_rush"],
+    "domain": null
+  },
+  {
+    "id": "boss_gojo",
+    "name": "五条 悟〔現代最強〕",
+    "grade": "特級・現代最強",
+    "isBoss": true,
+    "isDummy": false,
+    "isCurse": false,
+    "maxHp": 8600,
+    "atk": 255,
+    "speed": 13.4,
+    "scale": 1.14,
+    "color": "#0f172a",
+    "accentColor": "#38bdf8",
+    "attacks": ["gojo_blue_pull", "gojo_red_blast", "gojo_hollow_purple"],
+    "domain": {
+      "id": "boss_unlimited_void",
+      "name": "無量空処",
+      "theme": "void",
+      "duration": 14,
+      "cooldown": 42,
+      "clashPower": 100,
+      "openBarrier": false,
+      "tickDamage": 120
+    }
   }
 ]

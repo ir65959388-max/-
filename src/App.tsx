@@ -151,6 +151,7 @@ export default function App() {
             engineRef.current?.startMission(id);
           }}
           onSelectChar={(id) => engineRef.current?.selectCharacter(id)}
+          onSelectAssistChar={(id) => engineRef.current?.selectAssistCharacter(id)}
           onUpgradeRefinement={(id) =>
             engineRef.current?.upgradeRefinement(id) ?? { ok: false, reason: '未初期化' }
           }

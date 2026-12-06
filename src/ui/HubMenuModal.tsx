@@ -10,6 +10,7 @@ import {
   type GraphicsQuality,
   type SaveData,
 } from '../data';
+import { getAssistMeta } from '../combat/AssistSystem';
 
 interface HubMenuModalProps {
   open: boolean;
@@ -17,6 +18,7 @@ interface HubMenuModalProps {
   onClose: () => void;
   onStartMission: (missionId: string) => void;
   onSelectChar: (charId: string) => void;
+  onSelectAssistChar: (charId: string) => void;
   onUpgradeRefinement: (charId: string) => { ok: boolean; reason?: string };
   onEquipTool: (toolId: string) => void;
   onBuyTool: (toolId: string) => { ok: boolean; reason?: string };
@@ -37,6 +39,7 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
   onClose,
   onStartMission,
   onSelectChar,
+  onSelectAssistChar,
   onUpgradeRefinement,
   onEquipTool,
   onBuyTool,
@@ -416,23 +419,57 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
                             混沌技：Q 羽刃散華 / E 完全解放 / R 混沌喰い
                           </div>
                         )}
+                        <div className="flex items-start gap-2 pt-0.5">
+                          <span className="mt-0.5 inline-flex h-4 w-4 items-center justify-center border border-sky-400/45 bg-sky-500/12 font-mono-num text-[10px] font-bold text-sky-300 shrink-0">
+                            G
+                          </span>
+                          <div className="min-w-0">
+                            <strong className="text-sky-200">
+                              援護：{getAssistMeta(c.id).skillName}
+                            </strong>
+                            <span className="text-slate-500"> — </span>
+                            <span className="text-slate-400">
+                              {getAssistMeta(c.id).summary}（CT {getAssistMeta(c.id).maxCooldown}s）
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-white/6 bg-black/25 px-4 py-3">
-                      <button
-                        onClick={() => {
-                          onSelectChar(c.id);
-                          flashMsg(`${c.name} を操作術師に編成しました`);
-                        }}
-                        className={`clip-chamfer-sm px-4 py-1.5 text-xs font-bold tracking-wider whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                          selected
-                            ? 'border border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
-                            : 'bg-slate-100 text-slate-950 hover:bg-white'
-                        }`}
-                      >
-                        {selected ? '編成中' : 'この術師を選択'}
-                      </button>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/6 bg-black/25 px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => {
+                            onSelectChar(c.id);
+                            flashMsg(`${c.name} を操作術師に編成しました`);
+                          }}
+                          className={`clip-chamfer-sm px-3.5 py-1.5 text-xs font-bold tracking-wider whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                            selected
+                              ? 'border border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
+                              : 'bg-slate-100 text-slate-950 hover:bg-white'
+                          }`}
+                        >
+                          {selected ? '編成中' : '操作選択'}
+                        </button>
+
+                        <button
+                          disabled={selected}
+                          onClick={() => {
+                            onSelectAssistChar(c.id);
+                            flashMsg(`${c.name} を援護術師（Gキー）に編成しました`);
+                          }}
+                          className={`clip-chamfer-sm border px-2.5 py-1.5 text-xs font-bold tracking-wider whitespace-nowrap shrink-0 transition-all ${
+                            selected
+                              ? 'border-white/8 text-slate-600 cursor-not-allowed'
+                              : save.assistCharId === c.id
+                                ? 'border-sky-400/55 bg-sky-500/18 text-sky-200'
+                                : 'border-sky-400/35 bg-sky-500/8 text-sky-300 hover:bg-sky-500/18 cursor-pointer'
+                          }`}
+                          title={selected ? '操作中の術師は援護に編成できません' : 'Gキーで呼び出す援護術師に設定'}
+                        >
+                          {selected ? '操作中' : save.assistCharId === c.id ? '援護中 (G)' : '援護編成'}
+                        </button>
+                      </div>
 
                       <button
                         disabled={isMax}

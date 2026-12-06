@@ -22,6 +22,7 @@ function createDefaultSave(): SaveData {
     xp: 0,
     gradeIndex: 0,
     selectedCharId: 'irena_oc',
+    assistCharId: 'gojo',
     equippedToolId: 'slaughter_demon',
     equippedVowIds: ['reveal_hand'],
     ownedToolIds: CURSED_TOOLS.filter((t) => t.ownedByDefault).map((t) => t.id),
@@ -58,9 +59,22 @@ export class SaveManager {
         typeof parsed.postProcessEnabled === 'boolean'
           ? parsed.postProcessEnabled
           : def.postProcessEnabled;
+      const selectedCharId =
+        parsed.selectedCharId && CHARACTERS.some((c) => c.id === parsed.selectedCharId)
+          ? parsed.selectedCharId
+          : def.selectedCharId;
+      let assistCharId =
+        parsed.assistCharId && CHARACTERS.some((c) => c.id === parsed.assistCharId)
+          ? parsed.assistCharId
+          : def.assistCharId;
+      if (assistCharId === selectedCharId) {
+        assistCharId = selectedCharId === 'gojo' ? 'yuji' : 'gojo';
+      }
       const merged: SaveData = {
         ...def,
         ...parsed,
+        selectedCharId,
+        assistCharId,
         graphicsQuality,
         postProcessEnabled,
         charRefinement: { ...def.charRefinement, ...(parsed.charRefinement ?? {}) },
@@ -117,6 +131,16 @@ export class SaveManager {
   public selectCharacter(charId: string): void {
     if (!CHARACTERS.some((c) => c.id === charId)) return;
     this.data.selectedCharId = charId;
+    if (this.data.assistCharId === charId) {
+      this.data.assistCharId = charId === 'gojo' ? 'yuji' : 'gojo';
+    }
+    this.save();
+  }
+
+  public selectAssistCharacter(charId: string): void {
+    if (!CHARACTERS.some((c) => c.id === charId)) return;
+    if (charId === this.data.selectedCharId) return;
+    this.data.assistCharId = charId;
     this.save();
   }
 

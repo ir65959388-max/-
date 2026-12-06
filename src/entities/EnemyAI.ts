@@ -37,6 +37,7 @@ const HEAVY_ULTIMATES = new Set([
   'world_cutting_slash',
   'flower_field_debuff',
   'summon_transfigured',
+  'gojo_hollow_purple',
 ]);
 
 const MELEE_ATTACKS = new Set([
@@ -47,6 +48,11 @@ const MELEE_ATTACKS = new Set([
   'morph_blade_hammer',
   'lunge_strike',
   'high_speed_rush',
+  'yuji_divergent_combo',
+  'yuji_black_flash_dash',
+  'megumi_shadow_strike',
+  'toji_playful_smash',
+  'toji_chain_pull',
 ]);
 
 const RANGED_ATTACKS = new Set([
@@ -60,6 +66,10 @@ const RANGED_ATTACKS = new Set([
   'boss_dismantle',
   'dual_dismantle',
   'mahito_clone',
+  'megumi_nue_bolt',
+  'gojo_blue_pull',
+  'gojo_red_blast',
+  'gojo_hollow_purple',
 ]);
 
 const PHASE2_SIGNATURE_MOVES = new Set([
@@ -70,6 +80,10 @@ const PHASE2_SIGNATURE_MOVES = new Set([
   'cursed_roots',
   'mahito_clone',
   'dual_dismantle',
+  'yuji_black_flash_dash',
+  'megumi_nue_bolt',
+  'toji_playful_smash',
+  'gojo_hollow_purple',
 ]);
 
 export function selectEnemyAttack(
@@ -918,6 +932,206 @@ export class EnemyAIManager {
             vfx.spawnBeam(origin, dir, 38, 1.35, '#ffffff', '#dc2626', 0.42);
             vfx.spawnSpatialCrack(origin, 2.8, '#ef4444');
             audio.playGlassShatter();
+          },
+        });
+        break;
+      }
+
+      case 'yuji_divergent_combo': {
+        e.attackCooldown = 2.2;
+        e.velocity.x = dir.x * 20;
+        e.velocity.z = dir.z * 20;
+        vfx.spawnShockwave(origin, '#38bdf8', 0.45, 5.2, 0.32);
+        if (dist < 6.4) {
+          callbacks.onEnemyMeleeHit(baseAtk * 0.95, '逕庭拳・壱', false);
+        }
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.4, 4.2, 20),
+          new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.72 }),
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(targetPos.x, targetPos.y + 0.08, targetPos.z);
+        vfx.spawnHazard({
+          kind: 'volcano',
+          mesh: ring,
+          position: targetPos.clone(),
+          radius: 4.4,
+          delay: 0.55,
+          duration: 0.35,
+          damage: baseAtk * 0.9,
+          owner: 'enemy',
+        });
+        audio.playHit(true);
+        break;
+      }
+
+      case 'yuji_black_flash_dash': {
+        e.attackCooldown = 3.0;
+        e.windupFlashTimer = 0.75;
+        vfx.spawnTelegraphGlint(origin, '#ef4444', 1.3);
+        e.telegraphWarning = '虎杖：黒閃突進に備えよ！';
+        e.telegraphTimer = 0.9;
+        e.velocity.x = dir.x * 30;
+        e.velocity.z = dir.z * 30;
+        vfx.spawnBlackFlash(origin);
+        if (dist < 7.8) {
+          callbacks.onEnemyMeleeHit(baseAtk * 1.45, '虎杖・黒閃', true);
+          audio.playBlackFlash();
+        } else {
+          fireOrb(28, 0.65, baseAtk * 1.05, '#ef4444', '黒閃衝撃波', dir);
+        }
+        break;
+      }
+
+      case 'megumi_nue_bolt': {
+        e.attackCooldown = 3.1;
+        e.windupFlashTimer = 0.75;
+        vfx.spawnTelegraphGlint(origin, '#fde047', 1.25);
+        e.telegraphWarning = '伏黒：鵺・感電落雷予兆！';
+        e.telegraphTimer = 1.1;
+        const bolts = e.phase2 ? 3 : 2;
+        for (let b = 0; b < bolts; b++) {
+          const offset = b === 0 ? new THREE.Vector3() : new THREE.Vector3((b === 1 ? -1 : 1) * 4.2, 0, 2.2);
+          const p = targetPos.clone().add(offset);
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.4, 3.8, 20),
+            new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide, transparent: true, opacity: 0.72 }),
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(p.x, targetPos.y + 0.08, p.z);
+          vfx.spawnHazard({
+            kind: 'volcano',
+            mesh: ring,
+            position: new THREE.Vector3(p.x, targetPos.y, p.z),
+            radius: 4.0,
+            delay: 0.9 + b * 0.18,
+            duration: 0.35,
+            damage: baseAtk * 1.15,
+            owner: 'enemy',
+            onDetonate: () => {
+              vfx.spawnLightningStrike(p, 24);
+            },
+          });
+        }
+        audio.playWarning();
+        break;
+      }
+
+      case 'megumi_shadow_strike': {
+        e.attackCooldown = 2.6;
+        const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar((Math.random() > 0.5 ? 1 : -1) * 5.2);
+        vfx.spawnShockwave(e.position, '#3b82f6', 0.4, 3.2, 0.3);
+        e.position.add(side);
+        e.velocity.x = dir.x * 22;
+        e.velocity.z = dir.z * 22;
+        vfx.spawnSlashArc(e.position, e.rig.root.rotation.y, '#3b82f6', 3.4);
+        if (dist < 7.2) {
+          callbacks.onEnemyMeleeHit(baseAtk * 1.2, '玉犬・影強襲', true);
+        } else {
+          fireOrb(24, 0.6, baseAtk, '#3b82f6', '影弾', dir);
+        }
+        audio.playSlash(1.1);
+        break;
+      }
+
+      case 'toji_playful_smash': {
+        e.attackCooldown = 2.7;
+        e.windupFlashTimer = 0.7;
+        vfx.spawnTelegraphGlint(origin, '#a855f7', 1.35);
+        vfx.spawnHammerSlamVfx(e.position, dir, '#a855f7', 1.3, true);
+        audio.playExplosion(1.0);
+        if (dist < 7.8) {
+          callbacks.onEnemyMeleeHit(baseAtk * 1.45, '游雲・剛撃', true);
+        } else {
+          fireOrb(30, 0.75, baseAtk * 1.15, '#a855f7', '游雲・衝撃波', dir);
+        }
+        break;
+      }
+
+      case 'toji_chain_pull': {
+        e.attackCooldown = 2.5;
+        e.windupFlashTimer = 0.65;
+        vfx.spawnTelegraphGlint(origin, '#c084fc', 1.2);
+        e.velocity.x = dir.x * 34;
+        e.velocity.z = dir.z * 34;
+        vfx.spawnSonicThrust(origin, dir, 12.0);
+        audio.playDash();
+        if (dist < 8.5) {
+          callbacks.onEnemyMeleeHit(baseAtk * 1.25, '万里ノ鎖・天逆鉾', true);
+        }
+        break;
+      }
+
+      case 'gojo_blue_pull': {
+        e.attackCooldown = 3.2;
+        e.windupFlashTimer = 0.7;
+        vfx.spawnTelegraphGlint(origin, '#38bdf8', 1.25);
+        const orbMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(1.6, 14, 12),
+          new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.72 }),
+        );
+        orbMesh.position.set(targetPos.x, targetPos.y + 1.5, targetPos.z);
+        vfx.spawnHazard({
+          kind: 'volcano',
+          mesh: orbMesh,
+          position: new THREE.Vector3(targetPos.x, targetPos.y, targetPos.z),
+          radius: 5.5,
+          delay: 1.0,
+          duration: 0.5,
+          damage: baseAtk * 1.15,
+          owner: 'enemy',
+        });
+        audio.playSkillCast(1.2);
+        break;
+      }
+
+      case 'gojo_red_blast': {
+        e.attackCooldown = 2.8;
+        e.windupFlashTimer = 0.7;
+        vfx.spawnTelegraphGlint(origin, '#ef4444', 1.25);
+        vfx.spawnBeam(origin, dir, 28, 0.9, '#ffffff', '#ef4444', 0.42);
+        fireOrb(34, 0.95, baseAtk * 1.35, '#ef4444', '術式反転「赫」', dir);
+        audio.playExplosion(0.95);
+        break;
+      }
+
+      case 'gojo_hollow_purple': {
+        e.attackCooldown = 5.4;
+        e.windupFlashTimer = 1.15;
+        vfx.spawnTelegraphGlint(origin, '#a855f7', 1.65);
+        e.telegraphWarning = '警告：虚式「茈」発射軌道 — 離脱または破壊(C)！';
+        e.telegraphTimer = 1.85;
+        callbacks.onCutin('現代最強・五条悟', '虚式「茈」', '#a855f7');
+        audio.playWarning();
+
+        const lane = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.6, 40),
+          new THREE.MeshBasicMaterial({
+            color: '#a855f7',
+            transparent: true,
+            opacity: 0.45,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          }),
+        );
+        lane.rotation.x = -Math.PI / 2;
+        lane.rotation.z = -Math.atan2(dir.x, dir.z);
+        const mid = e.position.clone().addScaledVector(dir, 19);
+        lane.position.set(mid.x, e.position.y + 0.14, mid.z);
+
+        vfx.spawnHazard({
+          kind: 'world_slash',
+          mesh: lane,
+          position: e.position.clone(),
+          direction: dir.clone(),
+          radius: 3.4,
+          delay: 1.5,
+          duration: 0.35,
+          damage: baseAtk * 2.35,
+          owner: 'enemy',
+          onDetonate: () => {
+            vfx.spawnHollowPurpleCannon(origin, dir, 40, 2.8);
+            audio.playExplosion(1.35);
           },
         });
         break;

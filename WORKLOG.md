@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 10:11 | 作業者: Antigravity
+- **作業内容**: いれーな専属プレイでも他5術師の技・モデルを活かせる2本柱を実装（①援護術師システム：`G`キーで控え術師を呼び出す全6キャラ分の援護技 `AssistSystem.ts`、セーブ連携 `assistCharId`、拠点メニュー `援護編成` UI、HUD `G`キースロット追加 / ②術師試練ボス＆任務：`enemies.json` に `boss_yuji`・`boss_megumi`・`boss_toji`・`boss_gojo` を追加し、`EnemyModels.ts` で専用3Dモデル、`EnemyAI.ts` で9種の専用攻撃を実装、`missions.json` に試練任務 m10〜m12 を追加）
+- **変更ファイル**: `src/combat/AssistSystem.ts`, `src/data/types.ts`, `src/data/enemies.json`, `src/data/missions.json`, `src/core/SaveManager.ts`, `src/core/GameEngine.ts`, `src/entities/models/EnemyModels.ts`, `src/entities/EnemyAI.ts`, `src/App.tsx`, `src/ui/HubMenuModal.tsx`, `src/ui/HudOverlay.tsx`, `tests/combat_and_data.test.ts`, `tests/save_manager.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（45/45件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 09:54 | 作業者: Antigravity
 - **作業内容**: FPS最優先の徹底軽量化を実施（`SaveManager.ts` の初期設定を `graphicsQuality: 'medium'`・`postProcessEnabled: false` へ変更、`GameEngine.ts` で WebGL `antialias: false`・`PCFShadowMap` 化・`low`/`medium` 時のシャドウ＆IBL(`RoomEnvironment`)無効化・HUD更新 10fps(100ms)化、`AreaBuilder.ts` の重複旧パーティクル削除、`HudOverlay.tsx` の残存 `backdrop-blur-sm` 除去、`tests/save_manager.test.ts` 更新）
 - **変更ファイル**: `src/core/SaveManager.ts`, `src/core/GameEngine.ts`, `src/world/AreaBuilder.ts`, `src/ui/HudOverlay.tsx`, `tests/save_manager.test.ts`, `WORKLOG.md`

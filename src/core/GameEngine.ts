@@ -6,6 +6,7 @@ import {
   getEnemyById,
   getMissionById,
   type AreaSpec,
+  type AssistHudState,
   type CharacterSpec,
   type CompassBlip,
   type CutinEvent,
@@ -37,6 +38,7 @@ import { EnemyAIManager, type EnemyInstance } from '../entities/EnemyAI';
 import { VfxSystem } from '../combat/VfxSystem';
 import { DomainSystem } from '../combat/DomainSystem';
 import { CombatSystem } from '../combat/CombatSystem';
+import { AssistSystem, getAssistMeta } from '../combat/AssistSystem';
 import { DpsTracker } from '../combat/DpsTracker';
 
 export interface EngineListeners {
@@ -92,6 +94,7 @@ export class GameEngine {
   private shikigami: ShikigamiManager;
   private enemies: EnemyAIManager;
   private combat: CombatSystem;
+  private assist = new AssistSystem();
 
   private currentAreaRoot: THREE.Group | null = null;
   private currentAreaUpdate: ((dt: number, elapsed: number) => void) | null = null;
@@ -228,6 +231,7 @@ export class GameEngine {
     this.vfx.clearAll();
     this.shikigami.clear();
     this.enemies.clear();
+    this.assist.reset();
     this.activeWaveIndex = 0;
     this.dpsTracker.reset();
     this.lockedEnemyId = null;
@@ -450,6 +454,15 @@ export class GameEngine {
     this.audio.playUiClick();
     this.saveManager.selectCharacter(charId);
     this.syncLoadoutToSystems(true);
+    this.listeners.onSaveUpdate(this.saveManager.getData());
+    this.emitHudSnapshot();
+  }
+
+  public selectAssistCharacter(charId: string): void {
+    this.audio.unlock();
+    this.audio.playUiClick();
+    this.saveManager.selectAssistCharacter(charId);
+    this.assist.reset();
     this.listeners.onSaveUpdate(this.saveManager.getData());
     this.emitHudSnapshot();
   }
@@ -1023,6 +1036,39 @@ export class GameEngine {
         combatCbs,
       );
 
+      // Update & Trigger Assist Partner (G key)
+      this.assist.update(dt);
+      if (this.input.wasPressed('KeyG')) {
+        const assistSave = this.saveManager.getData();
+        const assistId = assistSave.assistCharId;
+        if (assistId && assistId !== assistSave.selectedCharId) {
+          const refLv = assistSave.charRefinement[assistId] ?? 1;
+          this.assist.trigger(assistId, refLv, {
+            player: this.player,
+            enemies: this.enemies,
+            shikigami: this.shikigami,
+            vfx: this.vfx,
+            domain: this.domain,
+            audio: this.audio,
+            lockedEnemy,
+            onFloatingDamage: (worldPos, value, color, label, isCritical) => {
+              this.emitFloatingDamage(worldPos, value, color, label, isCritical);
+            },
+            onCutin: combatCbs.onCutin,
+            onDomainGaugeGain: (amount) => {
+              this.combat.domainGauge = Math.max(0, Math.min(100, this.combat.domainGauge + amount));
+            },
+            onPlayerHeal: (amount) => {
+              this.combat.hp = Math.max(0, Math.min(this.combat.maxHp, this.combat.hp + amount));
+            },
+            onHitRecorded: (dealt) => {
+              this.combat.metrics.recordDamageDealt(dealt);
+              this.combat.registerHitChain();
+            },
+          });
+        }
+      }
+
       // Update Shikigami (Megumi)
       this.shikigami.update(
         dt,
@@ -1409,6 +1455,22 @@ export class GameEngine {
           cds[idx] <= 0 &&
           this.combat.canSpendCe(sk.ceCost),
       })),
+      assist: (() => {
+        if (!save.assistCharId || save.assistCharId === save.selectedCharId) return null;
+        const assistChar = getCharacterById(save.assistCharId);
+        const meta = getAssistMeta(assistChar.id);
+        const cd = this.assist.getCooldown();
+        const assistState: AssistHudState = {
+          charId: assistChar.id,
+          name: assistChar.name,
+          accent: assistChar.accentColor,
+          skillName: meta.skillName,
+          cooldown: Number(cd.toFixed(1)),
+          maxCooldown: meta.maxCooldown,
+          ready: cd <= 0,
+        };
+        return assistState;
+      })(),
       ultimateName,
       ultimateReady:
         this.combat.chaosTransformTimer <= 0 &&

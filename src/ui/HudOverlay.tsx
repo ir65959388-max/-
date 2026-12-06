@@ -962,6 +962,42 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 </div>
               </div>
 
+              {/* G: Assist Partner */}
+              {hud.assist && (
+                <div
+                  className={`clip-chamfer-sm relative min-w-[116px] overflow-hidden px-3 py-2 border transition-all ${
+                    hud.assist.ready
+                      ? 'border-sky-400/60 bg-[#090b12]/86'
+                      : 'border-white/8 bg-[#07080d]/75 opacity-60'
+                  }`}
+                >
+                  {hud.assist.cooldown > 0 && (
+                    <div
+                      className="pointer-events-none absolute bottom-0 left-0 right-0 bg-slate-950/75 border-t border-sky-300/40"
+                      style={{
+                        height: `${Math.min(
+                          100,
+                          Math.round((hud.assist.cooldown / Math.max(1, hud.assist.maxCooldown)) * 100),
+                        )}%`,
+                      }}
+                    />
+                  )}
+                  <div className="relative z-10 flex items-center justify-between text-[10px]">
+                    <span className="font-mono-num font-extrabold text-sky-300">G</span>
+                    <span className="font-mono-num text-slate-300">
+                      {hud.assist.cooldown > 0 ? (
+                        <span className="font-bold text-amber-300">{hud.assist.cooldown}s</span>
+                      ) : (
+                        hud.assist.name.split(' ')[0]
+                      )}
+                    </span>
+                  </div>
+                  <div className="relative z-10 mt-1 font-serif-jp text-xs font-bold text-sky-100 whitespace-nowrap">
+                    {hud.assist.skillName}
+                  </div>
+                </div>
+              )}
+
               {/* F: Reveal One's Hand */}
               {hud.vowRevealAvailable && (
                 <div className="clip-chamfer-sm min-w-[92px] border border-amber-400/60 bg-amber-950/35 px-3 py-2">

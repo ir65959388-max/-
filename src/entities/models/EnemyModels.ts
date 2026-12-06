@@ -739,6 +739,83 @@ export function buildEnemyModel(
       }
       curseAuraGroup = buildCurseMiasmaAura('#dc2626', 1.28);
       bodyGroup.add(curseAuraGroup);
+    } else if (enemyId === 'boss_yuji') {
+      const hoodMat = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.72 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: '#f472b6', roughness: 0.58 });
+      const hood = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.085, 6, 14), hoodMat);
+      hood.rotation.x = Math.PI * 0.44;
+      hood.position.set(0, 1.84, -0.05);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+      hair.position.y = 2.16;
+      bodyGroup.add(hood, hair);
+      for (const sx of [-0.095, 0.095]) {
+        const eye = new THREE.Mesh(eyeGeo, accentMat);
+        eye.position.set(sx, 2.1, 0.23);
+        bodyGroup.add(eye);
+      }
+      curseAuraGroup = buildCurseMiasmaAura('#ef4444', 1.05);
+      bodyGroup.add(curseAuraGroup);
+    } else if (enemyId === 'boss_megumi') {
+      const hairMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.65 });
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
+      crown.position.y = 2.15;
+      bodyGroup.add(crown);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const spk = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.3, 4), hairMat);
+        spk.position.set(Math.cos(a) * 0.16, 2.34, Math.sin(a) * 0.16);
+        spk.rotation.z = -Math.cos(a) * 0.55;
+        spk.rotation.x = Math.sin(a) * 0.55;
+        bodyGroup.add(spk);
+      }
+      for (const sx of [-0.095, 0.095]) {
+        const eye = new THREE.Mesh(eyeGeo, accentMat);
+        eye.position.set(sx, 2.1, 0.23);
+        bodyGroup.add(eye);
+      }
+      curseAuraGroup = buildCurseMiasmaAura('#3b82f6', 1.08);
+      bodyGroup.add(curseAuraGroup);
+    } else if (enemyId === 'boss_toji') {
+      const hairMat = new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.6 });
+      const wormMat = new THREE.MeshStandardMaterial({ color: '#a78bfa', roughness: 0.65 });
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
+      hair.position.y = 2.15;
+      const worm = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 7, 16), wormMat);
+      worm.rotation.set(0.4, 0, 0.55);
+      worm.position.set(0.04, 1.54, 0.02);
+      bodyGroup.add(hair, worm);
+      for (const sx of [-0.095, 0.095]) {
+        const eye = new THREE.Mesh(eyeGeo, accentMat);
+        eye.position.set(sx, 2.1, 0.23);
+        bodyGroup.add(eye);
+      }
+      curseAuraGroup = buildCurseMiasmaAura('#a855f7', 1.12);
+      bodyGroup.add(curseAuraGroup);
+    } else if (enemyId === 'boss_gojo') {
+      const whiteHairMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.45 });
+      const blindfoldMat = new THREE.MeshStandardMaterial({ color: '#09090b', roughness: 0.8 });
+      const blindfold = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.14, 12), blindfoldMat);
+      blindfold.position.y = 2.11;
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.265, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), whiteHairMat);
+      crown.position.y = 2.22;
+      bodyGroup.add(blindfold, crown);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const spk = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.26, 4), whiteHairMat);
+        spk.position.set(Math.cos(a) * 0.14, 2.42, Math.sin(a) * 0.14);
+        spk.rotation.z = -Math.cos(a) * 0.42;
+        spk.rotation.x = Math.sin(a) * 0.42;
+        bodyGroup.add(spk);
+      }
+      const infinityRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.92, 0.03, 6, 24),
+        new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.45 }),
+      );
+      infinityRing.rotation.x = Math.PI / 2;
+      infinityRing.position.y = 1.25;
+      bodyGroup.add(infinityRing);
+      curseAuraGroup = buildCurseMiasmaAura('#38bdf8', 1.24);
+      bodyGroup.add(curseAuraGroup);
     } else {
       for (const sx of [-0.1, 0.1]) {
         const eye = new THREE.Mesh(eyeGeo, accentMat);

@@ -394,5 +394,56 @@
     "rewardCrystals": 4000,
     "rewardXp": 3200,
     "unlocksGradeIndex": 5
+  },
+  {
+    "id": "m10_sorcerer_trial_students",
+    "title": "高専特別演習・虎杖＆伏黒",
+    "gradeLabel": "特別演習",
+    "requiredGradeIndex": 2,
+    "areaId": "sugisawa_high",
+    "summary": "黒閃と逕庭拳の虎杖悠仁、そして嵌合暗翳庭を展開する伏黒恵との2連戦模擬演習。",
+    "enemies": [],
+    "boss": { "enemyId": "boss_megumi", "pos": [0, 0, -24] },
+    "waves": [
+      {
+        "label": "WAVE 1 虎杖 悠仁〔特級模擬〕",
+        "enemies": [],
+        "boss": { "enemyId": "boss_yuji", "pos": [0, 0, -22] }
+      },
+      {
+        "label": "WAVE 2 伏黒 恵〔十種影法術〕",
+        "enemies": [],
+        "boss": { "enemyId": "boss_megumi", "pos": [0, 0, -24] }
+      }
+    ],
+    "rewardCrystals": 1600,
+    "rewardXp": 1200,
+    "unlocksGradeIndex": 4
+  },
+  {
+    "id": "m11_sorcerer_trial_toji",
+    "title": "天与の暴君・伏黒甚爾",
+    "gradeLabel": "特級演習",
+    "requiredGradeIndex": 3,
+    "areaId": "detention_center",
+    "summary": "呪力零のフィジカルギフテッド・伏黒甚爾が游雲と万里ノ鎖を振るって襲来する高機動対人戦。",
+    "enemies": [],
+    "boss": { "enemyId": "boss_toji", "pos": [0, 0, -22] },
+    "rewardCrystals": 2600,
+    "rewardXp": 2000,
+    "unlocksGradeIndex": 5
+  },
+  {
+    "id": "m12_sorcerer_trial_gojo",
+    "title": "最強への挑戦・五条悟",
+    "gradeLabel": "特級・最難関",
+    "requiredGradeIndex": 4,
+    "areaId": "shinjuku_showdown",
+    "summary": "現代最強・五条悟が蒼・赫・虚式「茈」、そして『無量空処』を解禁する究極の模擬決戦。",
+    "enemies": [],
+    "boss": { "enemyId": "boss_gojo", "pos": [0, 0, -30] },
+    "rewardCrystals": 4500,
+    "rewardXp": 3600,
+    "unlocksGradeIndex": 5
   }
 ]

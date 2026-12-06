@@ -212,3 +212,25 @@ test('setGraphicsQuality / setPostProcessEnabled: 永続化とフォールバッ
   assert.equal(afterReset.getData().graphicsQuality, 'medium');
   assert.equal(afterReset.getData().postProcessEnabled, false);
 });
+
+test('selectAssistCharacter: 援護術師の保存とメイン術師重複時の自動切替', () => {
+  const sm = new SaveManager();
+  assert.equal(sm.getData().selectedCharId, 'irena_oc');
+  assert.equal(sm.getData().assistCharId, 'gojo');
+
+  // Cannot set assist to the currently active main character
+  sm.selectAssistCharacter('irena_oc');
+  assert.equal(sm.getData().assistCharId, 'gojo');
+
+  // Switch assist to megumi
+  sm.selectAssistCharacter('megumi');
+  assert.equal(sm.getData().assistCharId, 'megumi');
+
+  const reloaded = new SaveManager();
+  assert.equal(reloaded.getData().assistCharId, 'megumi');
+
+  // Selecting megumi as main auto-reassigns assist so main and assist never collide
+  reloaded.selectCharacter('megumi');
+  assert.equal(reloaded.getData().selectedCharId, 'megumi');
+  assert.notEqual(reloaded.getData().assistCharId, 'megumi');
+});

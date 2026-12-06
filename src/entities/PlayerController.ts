@@ -47,6 +47,7 @@ export class PlayerController {
   public diveAttackActive = false;
   public diveImpactPending = false;
   public chaosVisualActive = false;
+  public chaosActive = false;
   public chaosTransformProgress = 0; // 0 when inactive, 0..1 while transforming
   public speedMultiplier = 1.0;
   public dashDistanceMultiplier = 1.0;
@@ -277,7 +278,17 @@ export class PlayerController {
     const isIrena = this.charSpec.id === 'irena_oc';
     const dashReady = isIrena ? this.dashTimer <= 0.1 : this.dashTimer <= 0;
     if (!lockMovement && input.wasPressed('ShiftLeft') && dashReady) {
-      const dashCeCost = this.charSpec.maxCe > 0 ? (isIrena ? 4 : 6) : 0;
+      const isAirDash = !this.grounded || this.flightActive;
+      const dashCeCost =
+        this.charSpec.maxCe > 0
+          ? isIrena && this.chaosActive
+            ? 0
+            : isAirDash
+              ? 16
+              : isIrena
+                ? 4
+                : 6
+          : 0;
       if (dashCeCost === 0 || canSpendCe(dashCeCost)) {
         if (dashCeCost > 0) spendCe(dashCeCost);
         this.dashTimer = isIrena ? 0.22 : 0.24;
@@ -424,8 +435,13 @@ export class PlayerController {
         }
       }
 
-      // Irena Space hold in air also engages Creation Wings smoothly
-      if (this.charSpec.flightType === 'creation_wings' && spaceHeld && input.getHoldTime('Space') > 0.22) {
+      // Irena Space hold in air also engages Creation Wings smoothly (requires CE outside Chaos Mode)
+      if (
+        this.charSpec.flightType === 'creation_wings' &&
+        spaceHeld &&
+        input.getHoldTime('Space') > 0.22 &&
+        (this.chaosActive || canSpendCe(10))
+      ) {
         this.flightActive = true;
       }
     }

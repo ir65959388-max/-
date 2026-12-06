@@ -419,7 +419,7 @@
         "name": "創造：浮遊剣",
         "description": "背後に黒曜石と金の浮遊剣を3本創り出し、標的に向けて高速射出。場に剣が残存する。",
         "ceCost": 15,
-        "cooldown": 2,
+        "cooldown": 0.1,
         "power": 2.0,
         "range": 26.0
       },
@@ -429,7 +429,7 @@
         "name": "創造：黒碑",
         "description": "地上では盾兼足場となる黒碑を創造。空中では敵頭上に巨塊を創って落下粉砕する。",
         "ceCost": 20,
-        "cooldown": 4.5,
+        "cooldown": 0.1,
         "power": 2.7,
         "range": 20.0
       },
@@ -439,7 +439,7 @@
         "name": "破壊：事象破砕",
         "description": "前方の空間をパリンと割る破壊波を放ち、場に残った浮遊剣と黒碑をすべて誘爆させる。",
         "ceCost": 25,
-        "cooldown": 6.5,
+        "cooldown": 0.1,
         "power": 2.9,
         "range": 18.0
       }
@@ -460,7 +460,7 @@
           "name": "羽刃散華",
           "description": "アシンメトリー翼から破壊属性を帯びた無数の羽刃を一斉射出し、命中時に破壊爆発を起こす。",
           "ceCost": 10,
-          "cooldown": 2,
+          "cooldown": 1,
           "power": 2.6,
           "range": 30.0
         },
@@ -470,7 +470,7 @@
           "name": "完全解放（リリース）",
           "description": "場に創った浮遊剣・黒碑・羽を一点へ取り込み、取り込んだ量に比例して威力が跳ね上がる金と黒のカオス光線を放つ。",
           "ceCost": 35,
-          "cooldown": 4,
+          "cooldown": 2,
           "power": 4.2,
           "range": 44.0,
           "absorbsCreatedObjects": true
@@ -481,7 +481,7 @@
           "name": "混沌喰い（カオス・イーター）",
           "description": "金の亀裂を纏う破壊の黒龍が真下から突き上げ周囲を喰らい、自らを一気に上空へ運び上げて空中戦へ移行する。",
           "ceCost": 30,
-          "cooldown": 6.5,
+          "cooldown": 3.25,
           "power": 4.6,
           "range": 16.0,
           "liftsPlayerSkyward": true

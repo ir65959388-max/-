@@ -214,7 +214,15 @@ export class CombatSystem {
     ) {
       return 0;
     }
-    return createdCount * 0.55 + createdCount * createdCount * 0.035;
+    return createdCount * 1.65 + createdCount * createdCount * 0.105;
+  }
+
+  public addDomainGauge(amount: number): void {
+    if (amount <= 0) return;
+    // Never charge Chaos/Domain gauge while Chaos Mode or its transformation is active
+    if (this.chaosTimer > 0 || this.chaosTransformTimer > 0) return;
+    const mult = this.charSpec.id === 'irena_oc' ? 0.45 : 1.0;
+    this.domainGauge = Math.min(100, this.domainGauge + amount * mult);
   }
 
   public extendChaosDuration(seconds: number): number {
@@ -466,7 +474,7 @@ export class CombatSystem {
       if (this.maxCe > 0) {
         this.ce = Math.min(this.maxCe, this.ce + 22);
       }
-      this.domainGauge = Math.min(100, this.domainGauge + 6);
+      this.addDomainGauge(6);
       this.metrics.recordJustDodge();
       vfx.spawnShockwave(player.position.clone().add(new THREE.Vector3(0, 1.1, 0)), '#38bdf8', 0.4, 3.2, 0.32, true);
       vfx.spawnSparkBurst(player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 10, '#38bdf8', '#ffffff', 9, 3.0, 0.35);
@@ -498,7 +506,7 @@ export class CombatSystem {
       player.triggerCameraShake(0.32);
       player.triggerFovPunch(-4.5, 0.22);
       if (this.maxCe > 0) this.ce = Math.min(this.maxCe, this.ce + 28);
-      this.domainGauge = Math.min(100, this.domainGauge + 14);
+      this.addDomainGauge(14);
       callbacks.onFloatingDamage(
         player.position.clone().add(new THREE.Vector3(0, 2.3, 0)),
         0,
@@ -770,6 +778,18 @@ export class CombatSystem {
     if (irenaDrain > 0) {
       this.ce = Math.max(0, this.ce - irenaDrain * dt);
     }
+    player.chaosActive = this.chaosTimer > 0;
+    if (
+      this.charSpec.id === 'irena_oc' &&
+      player.flightActive &&
+      this.chaosTimer <= 0 &&
+      !this.sandbox.infiniteCe
+    ) {
+      this.ce = Math.max(0, this.ce - 40 * dt);
+      if (this.ce <= 0.5) {
+        player.flightActive = false;
+      }
+    }
 
     // Domain Clash rapid input (X / Space / Left Click)
     if (domain.clash?.active) {
@@ -960,7 +980,7 @@ export class CombatSystem {
         }
       }
       const needsHeal = this.hp < this.maxHp;
-      const holdCost = (needsHeal ? this.charSpec.rct.cePerSec : 6) * dt;
+      const holdCost = (needsHeal ? this.charSpec.rct.cePerSec * 1.7 : 6) * dt;
       if (input.isDown('KeyH') && this.canSpendCe(holdCost)) {
         this.rctActive = true;
         this.spendCe(holdCost);
@@ -1001,7 +1021,7 @@ export class CombatSystem {
             shatteredAny = true;
             vfx.spawnSpatialCrack(p.position, 1.1, '#fde047');
             vfx.removeProjectileById(p.id);
-            this.domainGauge = Math.min(100, this.domainGauge + 6);
+            this.addDomainGauge(6);
             callbacks.onFloatingDamage(p.position, 0, '#f5d061', '弾破壊');
           }
         }
@@ -1011,7 +1031,7 @@ export class CombatSystem {
             shatteredAny = true;
             vfx.spawnSpatialCrack(h.position.clone().add(new THREE.Vector3(0, 4, 0)), 3.5, '#f5d061');
             vfx.removeHazardById(h.id);
-            this.domainGauge = Math.min(100, this.domainGauge + 20);
+            this.addDomainGauge(20);
             callbacks.onCutin('手動破壊成功', '極ノ番「隕」を粉砕！', '#f5d061');
           }
         }
@@ -1084,7 +1104,7 @@ export class CombatSystem {
           } else {
             this.skillCooldowns[i] = sk.cooldown;
           }
-          this.domainGauge = Math.min(100, this.domainGauge + 8);
+          this.addDomainGauge(8);
           let gojoBlueCharged = false;
           if (this.charSpec.id === 'gojo') {
             if (sk.id === 'lapse_blue') {
@@ -1147,7 +1167,7 @@ export class CombatSystem {
                 opts.color ?? this.charSpec.accentColor,
                 opts.label,
               );
-              this.domainGauge = Math.min(100, this.domainGauge + 5);
+              this.addDomainGauge(5);
               if (this.chaosTimer > 0) {
                 this.extendChaosDuration(0.4);
               }
@@ -1334,7 +1354,7 @@ export class CombatSystem {
             '剣舞・空間斬',
             true,
           );
-          this.domainGauge = Math.min(100, this.domainGauge + 7);
+          this.addDomainGauge(7);
         }
       }
     } else if (form === 'hammer') {
@@ -1367,7 +1387,7 @@ export class CombatSystem {
             '黒碑破砕撃・打ち上げ',
             true,
           );
-          this.domainGauge = Math.min(100, this.domainGauge + 9);
+          this.addDomainGauge(9);
         }
       }
     } else {
@@ -1413,7 +1433,7 @@ export class CombatSystem {
               '星穿・連突',
               true,
             );
-            this.domainGauge = Math.min(100, this.domainGauge + 8);
+            this.addDomainGauge(8);
           }
         }
       }
@@ -1456,7 +1476,7 @@ export class CombatSystem {
           '急降下破砕',
           true,
         );
-        this.domainGauge = Math.min(100, this.domainGauge + 10);
+        this.addDomainGauge(10);
       }
     }
 
@@ -1679,7 +1699,7 @@ export class CombatSystem {
 
         // CE circulation: melee hits restore CE & build Domain gauge
         if (this.maxCe > 0) this.ce = Math.min(this.maxCe, this.ce + 11);
-        this.domainGauge = Math.min(100, this.domainGauge + 6.5);
+        this.addDomainGauge(6.5);
 
         // Chaos Mode delayed spatial shatter follow-up & duration extension on hit!
         if (this.chaosTimer > 0) {
@@ -1771,7 +1791,7 @@ export class CombatSystem {
       }
     }
     if (this.maxCe > 0) this.ce = Math.min(this.maxCe, this.ce + 40 + streakStep * 8);
-    this.domainGauge = Math.min(100, this.domainGauge + 30 + streakStep * 5);
+    this.addDomainGauge(30 + streakStep * 5);
 
     vfx.spawnBlackFlash(target.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
     player.triggerCameraShake(0.55);

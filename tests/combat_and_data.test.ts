@@ -282,3 +282,25 @@ test('All 5 non-Irena characters expose unique combat gimmick badges', () => {
     assert.ok(badge && badge.label.length > 0 && badge.detail.length > 0, `Missing gimmick badge for ${id}`);
   }
 });
+
+test('Irena Chaos gauge locks during Chaos Mode, drains 3x for objects, and uses 0.1s normal skill cooldowns', () => {
+  const irena = getCharacterById('irena_oc');
+  assert.ok(irena.skills.every((s) => s.cooldown === 0.1));
+  assert.equal(irena.chaosMode?.skills[0].cooldown, 1);
+  assert.equal(irena.chaosMode?.skills[1].cooldown, 2);
+  assert.equal(irena.chaosMode?.skills[2].cooldown, 3.25);
+
+  const combat = new CombatSystem(irena, 'slaughter_demon', [], 1, 0);
+  combat.domainGauge = 0;
+  combat.addDomainGauge(20);
+  assert.equal(combat.domainGauge, 9); // 20 * 0.45
+
+  // During Chaos Mode, domainGauge never increases
+  combat.chaosTimer = 10;
+  combat.addDomainGauge(50);
+  assert.equal(combat.domainGauge, 9);
+
+  // 3x maintenance drain outside Chaos Mode
+  combat.chaosTimer = 0;
+  assert.ok(Math.abs(combat.getIrenaMaintenanceDrain(10) - 27) < 1e-6);
+});

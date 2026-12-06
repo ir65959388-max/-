@@ -160,6 +160,7 @@ export class EnemyAIManager {
     rig.root.position.set(pos[0], pos[1], pos[2]);
     this.scene.add(rig.root);
 
+    const scaledMaxHp = spec.isBoss && !spec.isDummy ? Math.round(spec.maxHp * 2.5) : spec.maxHp;
     const inst: EnemyInstance = {
       id: this.nextId++,
       spec,
@@ -167,8 +168,8 @@ export class EnemyAIManager {
       rig,
       position: rig.root.position,
       velocity: new THREE.Vector3(),
-      hp: spec.maxHp,
-      maxHp: spec.maxHp,
+      hp: scaledMaxHp,
+      maxHp: scaledMaxHp,
       alive: true,
       stunTimer: 0,
       attackCooldown: 1.4 + Math.random() * 0.9,
@@ -576,7 +577,8 @@ export class EnemyAIManager {
   ): void {
     const origin = e.position.clone().add(new THREE.Vector3(0, 1.5 * e.spec.scale, 0));
     const dir = targetPos.clone().add(new THREE.Vector3(0, 1.2, 0)).sub(origin).normalize();
-    const baseAtk = e.spec.atk * (e.phase2 ? 1.28 : 1.0);
+    const bossAtkMult = e.spec.isBoss && !e.spec.isDummy ? 1.5 : 1.0;
+    const baseAtk = e.spec.atk * bossAtkMult * (e.phase2 ? 1.28 : 1.0);
     e.windupFlashColor = HEAVY_ULTIMATES.has(atk) ? 'gold' : 'red';
 
     const fireOrb = (

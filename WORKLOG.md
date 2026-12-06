@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 20:47 | 作業者: Antigravity
+- **作業内容**: 実機フィードバックに基づく戦闘バランス＆いれーな呪力調整を実装（①いれーな創造物の維持呪力消費を3倍化 `1.65*N + 0.105*N²` / ②いれーな通常時の翼飛行に毎秒40 CE消費を追加＆枯渇時強制降下 / ③空中ダッシュに16 CE消費を追加（甚爾・混沌モード中は0） / ④混沌モード・変身中の領域ゲージ加算を完全停止＆いれーな通常時のゲージ蓄積効率を0.45倍へ調整 / ⑤いれーな通常スキルCTを0.1s化・混沌モードスキルCTを半減 `1.0s/2.0s/3.25s` / ⑥反転術式（`H`長押し回復）の呪力消費を1.7倍化 / ⑦ボス敵の最大HPを2.5倍・攻撃力を1.5倍へ強化）
+- **変更ファイル**: `src/data/characters.json`, `src/combat/CombatSystem.ts`, `src/entities/PlayerController.ts`, `src/entities/EnemyAI.ts`, `tests/combat_and_data.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（51/51件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 15:01 | 作業者: Antigravity
 - **作業内容**: 他5術師の固有戦闘ギミックを深掘り実装（①虎杖：ゾーン中黒閃連鎖で全火力最大+48%&ゾーン+3s延長&スキルCT-1.2s / ②伏黒：召喚中の式神数に応じて術式火力+8%/体・CE回復+1.5/s・ブリンク後の影潜り強襲で次弾近接+35% / ③五条：「蒼」後8s以内の「赫」で虚式共鳴・威力+30%&「茈」CT-3s / ④宿儺：近接・解・捌で斬撃刻印0..10を蓄積し「竈「開」」威力最大+60%&5以上で極・竈「開」（範囲拡大・ブレイク・スタン） / ⑤甚爾：`Z`/ホイールで特級呪具3形態切替・硬直キャンセル（游雲+25%・天逆鉾外殻解除&領域遅延・釈魂刀防御無視&踏み込み） / ⑥HUD1段目に各術師固有ステータスバー `charGimmickBadge` を表示）
 - **変更ファイル**: `src/data/types.ts`, `src/entities/ShikigamiManager.ts`, `src/combat/SkillExecutor.ts`, `src/combat/CombatSystem.ts`, `src/core/GameEngine.ts`, `src/ui/HudOverlay.tsx`, `tests/combat_and_data.test.ts`, `WORKLOG.md`

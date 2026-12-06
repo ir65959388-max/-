@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 10:50 | 作業者: Antigravity
+- **作業内容**: 「混沌喰い（カオス・イーター）」ドラゴンモデルを本気造形へアップグレード（`IrenaVfx.ts` で多層装甲の頭蓋・吻部・頬骨・眉弓、3節湾曲角＆副角、発光スリット眼、大小2列牙、二重逆回転の喉リング、3段鱗アーマー＆肩翼フィンを持つ首を構築し、2.35sサメ映画風丸呑みアニメーションを維持）
+- **変更ファイル**: `src/combat/vfx/IrenaVfx.ts`, `WORKLOG.md`
+- **検証**: `npm test`（46/46件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 10:40 | 作業者: Antigravity
 - **作業内容**: ①訓練場・ステージの時間帯切替（昼/夕/夜）を実装（`types.ts` に `TimeOfDay`・`SandboxState.timeOfDay`、`AreaBuilder.ts` に昼空シェーダー分岐＆`applyTimeOfDayToArea`、`GameEngine.ts` でリアルタイム反映、`FreeBattleDrawer.tsx` に昼・夕・夜ボタン追加） / ②「混沌喰い（カオス・イーター）」を超巨大サメ映画風丸呑み仕様へ強化（`IrenaVfx.ts` で直径約13m級の超巨大顎・漆黒の喉渦・12本牙リングを構築し地面出現時間を約1.5倍の2.35sへ延長、`SkillExecutor.ts` で吸引＋1.42秒後の噛砕タイミング同期）
 - **変更ファイル**: `src/data/types.ts`, `src/world/AreaBuilder.ts`, `src/core/GameEngine.ts`, `src/ui/FreeBattleDrawer.tsx`, `src/combat/vfx/IrenaVfx.ts`, `src/combat/SkillExecutor.ts`, `WORKLOG.md`

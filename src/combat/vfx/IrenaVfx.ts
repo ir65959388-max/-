@@ -453,117 +453,248 @@ export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3
 
   const obsidianMat = new THREE.MeshStandardMaterial({
     color: '#07080d',
-    roughness: 0.2,
-    metalness: 0.88,
+    roughness: 0.22,
+    metalness: 0.85,
     flatShading: true,
   });
-  const goldCrackMat = new THREE.MeshBasicMaterial({
+  const scalePlateMat = new THREE.MeshStandardMaterial({
+    color: '#111524',
+    roughness: 0.3,
+    metalness: 0.78,
+    flatShading: true,
+  });
+  const goldRibMat = new THREE.MeshStandardMaterial({
     color: '#f5d061',
-    wireframe: true,
+    emissive: '#d97706',
+    emissiveIntensity: 0.9,
+    roughness: 0.2,
+    metalness: 0.9,
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.96,
   });
   const mawGlowMat = new THREE.MeshBasicMaterial({
     color: '#fde047',
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.94,
   });
   const abyssMat = new THREE.MeshBasicMaterial({
-    color: '#030407',
+    color: '#020306',
     transparent: true,
-    opacity: 0.94,
+    opacity: 0.96,
     side: THREE.DoubleSide,
   });
-  const fangMat = new THREE.MeshBasicMaterial({
+  const fangMat = new THREE.MeshStandardMaterial({
     color: '#f8fafc',
+    emissive: '#fef08a',
+    emissiveIntensity: 0.25,
+    roughness: 0.18,
+    metalness: 0.35,
     transparent: true,
-    opacity: 0.97,
+    opacity: 0.98,
   });
 
-  // Gigantic dragon maw (~13m wide) emerging straight upward from the ground
   const headGroup = new THREE.Group();
 
-  // Abyssal throat disc & golden chaos ring at the base of the jaws
-  const abyssDisc = new THREE.Mesh(new THREE.CircleGeometry(5.6, 20), abyssMat);
+  // Abyssal throat disc, double counter-rotating chaos rings & blazing maw core
+  const abyssDisc = new THREE.Mesh(new THREE.CircleGeometry(5.8, 24), abyssMat);
   abyssDisc.rotation.x = -Math.PI / 2;
   abyssDisc.position.y = -0.35;
-  const throatRing = new THREE.Mesh(new THREE.TorusGeometry(5.7, 0.42, 8, 24), goldCrackMat);
-  throatRing.rotation.x = Math.PI / 2;
-  throatRing.position.y = -0.2;
-  const mawCore = new THREE.Mesh(new THREE.OctahedronGeometry(3.4, 1), mawGlowMat);
-  mawCore.position.set(0, -1.0, 0);
-  headGroup.add(abyssDisc, throatRing, mawCore);
+  const throatRingOuter = new THREE.Mesh(new THREE.TorusGeometry(5.9, 0.28, 8, 28), goldRibMat);
+  throatRingOuter.rotation.x = Math.PI / 2;
+  throatRingOuter.position.y = -0.15;
+  const throatRingInner = new THREE.Mesh(new THREE.TorusGeometry(4.1, 0.18, 6, 20), mawGlowMat);
+  throatRingInner.rotation.x = Math.PI / 2;
+  throatRingInner.position.y = -0.25;
+  const mawCore = new THREE.Mesh(new THREE.OctahedronGeometry(2.8, 1), mawGlowMat);
+  mawCore.position.set(0, -1.1, 0);
+  headGroup.add(abyssDisc, throatRingOuter, throatRingInner, mawCore);
 
-  // Surrounding ring of massive ground fangs framing the giant maw
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const r = 5.4;
-    const ringFang = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.6, 4), fangMat);
-    ringFang.position.set(Math.cos(a) * r, 0.9, Math.sin(a) * r);
-    ringFang.rotation.z = Math.cos(a) * 0.25;
-    ringFang.rotation.x = -Math.sin(a) * 0.25;
+  // Surrounding ring of alternating large/small ground fangs framing the maw
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const r = 5.55;
+    const isMajor = i % 2 === 0;
+    const ringFang = new THREE.Mesh(
+      new THREE.ConeGeometry(isMajor ? 0.42 : 0.28, isMajor ? 2.7 : 1.7, 5),
+      fangMat,
+    );
+    ringFang.position.set(Math.cos(a) * r, isMajor ? 0.95 : 0.55, Math.sin(a) * r);
+    ringFang.rotation.z = Math.cos(a) * 0.24;
+    ringFang.rotation.x = -Math.sin(a) * 0.24;
     headGroup.add(ringFang);
   }
 
-  // Massive Upper Jaw Pivot (hinged at -Z rim, opens wide)
+  // ==================== SCULPTED UPPER JAW & CRANIUM ====================
   const upperPivot = new THREE.Group();
-  upperPivot.position.set(0, -0.4, -4.6);
-  const upperSnout = new THREE.Mesh(new THREE.ConeGeometry(5.8, 11.5, 6), obsidianMat);
-  upperSnout.position.set(0, 5.4, 2.2);
-  upperSnout.scale.set(1.25, 1.0, 0.58);
-  const upperWire = new THREE.Mesh(new THREE.ConeGeometry(5.95, 11.7, 6), goldCrackMat);
-  upperSnout.add(upperWire);
-  upperPivot.add(upperSnout);
+  upperPivot.position.set(0, -0.35, -4.6);
 
+  // Main cranium & layered snout bridge
+  const cranium = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.8, 4.4), obsidianMat);
+  cranium.position.set(0, 1.9, 0.4);
+  const snoutBase = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.2, 3.2), obsidianMat);
+  snoutBase.position.set(0, 5.4, 1.4);
+  snoutBase.rotation.x = 0.16;
+  const snoutTip = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.4, 5), scalePlateMat);
+  snoutTip.position.set(0, 9.2, 2.3);
+  snoutTip.scale.set(1.1, 1.0, 0.68);
+
+  // Raised nasal ridge & golden chaos fissure ribs
+  const nasalRidge = new THREE.Mesh(new THREE.BoxGeometry(1.5, 8.2, 1.3), scalePlateMat);
+  nasalRidge.position.set(0, 5.4, 0.2);
+  nasalRidge.rotation.x = 0.18;
+  const nasalGoldSeam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 8.4, 1.42), goldRibMat);
+  nasalGoldSeam.position.copy(nasalRidge.position);
+  nasalGoldSeam.rotation.copy(nasalRidge.rotation);
+
+  // Cheekbone armor plates, brow ridges & glowing slit eyes
+  for (const sx of [-1, 1]) {
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(2.1, 5.6, 2.4), scalePlateMat);
+    cheek.position.set(sx * 3.1, 3.6, 1.1);
+    cheek.rotation.z = sx * -0.18;
+    cheek.rotation.y = sx * 0.25;
+    upperPivot.add(cheek);
+
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 2.4), obsidianMat);
+    brow.position.set(sx * 3.2, 2.8, -0.3);
+    brow.rotation.z = sx * -0.28;
+    upperPivot.add(brow);
+
+    // Slit dragon eye (outer amber glow + sharp inner core)
+    const eyeGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), mawGlowMat);
+    eyeGlow.position.set(sx * 3.55, 2.55, 0.65);
+    eyeGlow.scale.set(0.45, 1.7, 0.7);
+    eyeGlow.rotation.z = sx * -0.22;
+    upperPivot.add(eyeGlow);
+
+    // Multi-segment curved main horn + secondary side horn
+    let prevHornPos = new THREE.Vector3(sx * 2.8, 1.6, -1.2);
+    for (let seg = 0; seg < 3; seg++) {
+      const segW = 0.72 - seg * 0.18;
+      const segH = 3.2 - seg * 0.35;
+      const hornSeg = new THREE.Mesh(
+        new THREE.ConeGeometry(segW, segH, 5),
+        seg === 2 ? goldRibMat : obsidianMat,
+      );
+      hornSeg.position.set(
+        prevHornPos.x + sx * (0.9 + seg * 0.35),
+        prevHornPos.y + 1.9 - seg * 0.25,
+        prevHornPos.z - 0.9 - seg * 0.45,
+      );
+      hornSeg.rotation.z = sx * (-0.38 - seg * 0.16);
+      hornSeg.rotation.x = -0.35 - seg * 0.14;
+      upperPivot.add(hornSeg);
+      prevHornPos = hornSeg.position;
+    }
+
+    const subHorn = new THREE.Mesh(new THREE.ConeGeometry(0.42, 4.0, 5), scalePlateMat);
+    subHorn.position.set(sx * 4.1, 1.3, -0.9);
+    subHorn.rotation.z = sx * -0.82;
+    subHorn.rotation.x = -0.22;
+    upperPivot.add(subHorn);
+
+    // Upper palate golden rib strips
+    const palateRib = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.2, 0.28), goldRibMat);
+    palateRib.position.set(sx * 1.4, 4.8, 2.8);
+    palateRib.rotation.x = 0.12;
+    upperPivot.add(palateRib);
+  }
+
+  // Two-row upper fangs (large canines + inner fang row)
   for (let i = -3; i <= 3; i++) {
-    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.44, 2.4, 4), fangMat);
-    fang.position.set(i * 1.35, 3.6, 4.1 - Math.abs(i) * 0.45);
+    const isCanine = Math.abs(i) === 2;
+    const fang = new THREE.Mesh(
+      new THREE.ConeGeometry(isCanine ? 0.48 : 0.32, isCanine ? 2.9 : 1.9, 5),
+      fangMat,
+    );
+    fang.position.set(i * 1.25, isCanine ? 4.4 : 4.8, 3.6 - Math.abs(i) * 0.45);
     fang.rotation.x = Math.PI * 0.88;
     upperPivot.add(fang);
   }
-  for (const sx of [-1, 1]) {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(1.0, 9.2, 5), obsidianMat);
-    horn.position.set(sx * 4.2, 2.8, -0.8);
-    horn.rotation.z = sx > 0 ? -0.5 : 0.5;
-    horn.rotation.x = -0.35;
-    const hornWire = new THREE.Mesh(new THREE.ConeGeometry(1.06, 9.35, 5), goldCrackMat);
-    horn.add(hornWire);
-    upperPivot.add(horn);
 
-    const eye = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), mawGlowMat);
-    eye.position.set(sx * 3.6, 3.2, 1.2);
-    eye.scale.set(0.75, 1.45, 0.75);
-    upperPivot.add(eye);
+  upperPivot.add(cranium, snoutBase, snoutTip, nasalRidge, nasalGoldSeam);
+
+  // ==================== SCULPTED LOWER JAW ====================
+  const lowerPivot = new THREE.Group();
+  lowerPivot.position.set(0, -0.35, 4.6);
+
+  const lowerJawBase = new THREE.Mesh(new THREE.BoxGeometry(6.2, 4.8, 2.8), obsidianMat);
+  lowerJawBase.position.set(0, 2.5, -0.6);
+  lowerJawBase.rotation.x = -0.14;
+  const lowerJawTip = new THREE.Mesh(new THREE.ConeGeometry(2.5, 4.8, 5), scalePlateMat);
+  lowerJawTip.position.set(0, 7.2, -1.8);
+  lowerJawTip.scale.set(1.08, 1.0, 0.62);
+
+  // Chin spike & golden keel along underside of lower jaw
+  const chinSpike = new THREE.Mesh(new THREE.ConeGeometry(0.65, 2.8, 5), scalePlateMat);
+  chinSpike.position.set(0, 5.2, -0.3);
+  chinSpike.rotation.x = Math.PI * 0.72;
+  const lowerGoldKeel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 7.6, 0.8), goldRibMat);
+  lowerGoldKeel.position.set(0, 4.2, -0.1);
+  lowerGoldKeel.rotation.x = -0.14;
+
+  for (const sx of [-1, 1]) {
+    const jawPlate = new THREE.Mesh(new THREE.BoxGeometry(1.6, 5.2, 1.9), scalePlateMat);
+    jawPlate.position.set(sx * 2.6, 3.4, -1.0);
+    jawPlate.rotation.z = sx * 0.16;
+    jawPlate.rotation.y = sx * -0.22;
+    lowerPivot.add(jawPlate);
   }
 
-  // Massive Lower Jaw Pivot (hinged at +Z rim, opens wide)
-  const lowerPivot = new THREE.Group();
-  lowerPivot.position.set(0, -0.4, 4.6);
-  const lowerSnout = new THREE.Mesh(new THREE.ConeGeometry(5.4, 10.6, 6), obsidianMat);
-  lowerSnout.position.set(0, 5.0, -2.0);
-  lowerSnout.scale.set(1.2, 1.0, 0.55);
-  const lowerWire = new THREE.Mesh(new THREE.ConeGeometry(5.55, 10.8, 6), goldCrackMat);
-  lowerSnout.add(lowerWire);
-  lowerPivot.add(lowerSnout);
-
   for (let i = -3; i <= 3; i++) {
-    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.2, 4), fangMat);
-    fang.position.set(i * 1.25, 3.3, -3.8 + Math.abs(i) * 0.42);
+    const isCanine = Math.abs(i) === 2;
+    const fang = new THREE.Mesh(
+      new THREE.ConeGeometry(isCanine ? 0.44 : 0.28, isCanine ? 2.6 : 1.75, 5),
+      fangMat,
+    );
+    fang.position.set(i * 1.15, isCanine ? 4.2 : 4.5, -3.2 + Math.abs(i) * 0.4);
     fang.rotation.x = -Math.PI * 0.88;
     lowerPivot.add(fang);
   }
 
-  // Thick subterranean dragon neck beneath the rim
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 7.6, 8.5, 8), obsidianMat);
-  neck.position.set(0, -4.6, 0);
-  const neckWire = new THREE.Mesh(new THREE.CylinderGeometry(5.95, 7.75, 8.65, 8), goldCrackMat);
-  neck.add(neckWire);
+  lowerPivot.add(lowerJawBase, lowerJawTip, chinSpike, lowerGoldKeel);
+
+  // ==================== ARMORED NECK, SCALES & WING FINS ====================
+  const neckGroup = new THREE.Group();
+  const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 7.4, 8.5, 8), obsidianMat);
+  neckCore.position.set(0, -4.6, 0);
+  neckGroup.add(neckCore);
+
+  // Layered scale plates & golden rings wrapping the neck
+  for (let row = 0; row < 3; row++) {
+    const y = -2.0 - row * 2.1;
+    const rad = 5.7 + row * 0.65;
+    const neckCollar = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.2, 6, 16), goldRibMat);
+    neckCollar.rotation.x = Math.PI / 2;
+    neckCollar.position.y = y;
+    neckGroup.add(neckCollar);
+
+    for (let s = 0; s < 6; s++) {
+      const a = (s / 6) * Math.PI * 2 + row * 0.45;
+      const scaleArmor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 0.7), scalePlateMat);
+      scaleArmor.position.set(Math.cos(a) * rad, y - 0.5, Math.sin(a) * rad);
+      scaleArmor.rotation.y = -a + Math.PI / 2;
+      scaleArmor.rotation.x = 0.25;
+      neckGroup.add(scaleArmor);
+    }
+  }
+
+  // Flared dragon shoulder wing-fins
+  for (const sx of [-1, 1]) {
+    const wingSpire = new THREE.Mesh(new THREE.ConeGeometry(1.6, 9.5, 4), scalePlateMat);
+    wingSpire.position.set(sx * 6.4, -3.2, 0);
+    wingSpire.rotation.z = sx * -1.05;
+    wingSpire.scale.set(0.35, 1.0, 1.45);
+    const wingTrim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 8.2, 0.35), goldRibMat);
+    wingTrim.position.copy(wingSpire.position);
+    wingTrim.rotation.copy(wingSpire.rotation);
+    neckGroup.add(wingSpire, wingTrim);
+  }
 
   // Start jaws wide open (~1.05 rad)
   upperPivot.rotation.x = -1.02;
   lowerPivot.rotation.x = 1.02;
 
-  headGroup.add(upperPivot, lowerPivot, neck);
+  headGroup.add(upperPivot, lowerPivot, neckGroup);
   dragon.add(headGroup);
   ctx.scene.add(dragon);
 
@@ -581,7 +712,6 @@ export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3
     maxLife: 2.35,
     update: (dt, t) => {
       if (t < 0.2) {
-        // Surge out of the ground with jaws gaping wide
         const p = t / 0.2;
         dragon.position.y = THREE.MathUtils.lerp(origin.y - 4.2, origin.y + 0.35, p);
         const open = THREE.MathUtils.lerp(0.95, 1.12, p);
@@ -589,17 +719,16 @@ export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3
         lowerPivot.rotation.x = open;
         dragon.rotation.y += dt * 0.55;
       } else if (t < 0.6) {
-        // Hold massive open jaws protruding from the ground while swallowing targets inside
         const holdP = (t - 0.2) / 0.4;
         dragon.position.y = origin.y + 0.35 + Math.sin(holdP * Math.PI * 3) * 0.3;
         const pulseOpen = 1.12 + Math.sin(holdP * Math.PI * 2) * 0.06;
         upperPivot.rotation.x = -pulseOpen;
         lowerPivot.rotation.x = pulseOpen;
-        throatRing.rotation.z += dt * 2.4;
+        throatRingOuter.rotation.z += dt * 2.2;
+        throatRingInner.rotation.z -= dt * 3.4;
         mawCore.scale.setScalar(1.0 + Math.sin(holdP * Math.PI * 4) * 0.18);
         dragon.rotation.y += dt * 0.45;
       } else if (t < 0.78) {
-        // Snap massive jaws shut around the player & burst upward!
         const snapP = (t - 0.6) / 0.18;
         dragon.position.y = THREE.MathUtils.lerp(origin.y + 0.35, origin.y + 7.5, snapP);
         const shut = THREE.MathUtils.lerp(1.12, 0.04, Math.min(1, snapP * 1.4));
@@ -612,16 +741,15 @@ export function spawnChaosEaterDragon(ctx: VfxHostContext, origin: THREE.Vector3
           ctx.spawnSparkBurst(dragon.position.clone(), 34, '#fde047', '#ffffff', 20, 10.5, 0.75);
         }
       } else {
-        // Soar skyward and dissolve
         const soarP = (t - 0.78) / 0.22;
         dragon.position.y += dt * 24.0;
         dragon.rotation.y += dt * 0.9;
         const fade = Math.max(0, 1 - soarP);
         dragon.scale.setScalar(Math.max(0.08, fade));
-        goldCrackMat.opacity = fade * 0.95;
-        mawGlowMat.opacity = fade * 0.92;
-        fangMat.opacity = fade * 0.97;
-        abyssMat.opacity = fade * 0.94;
+        goldRibMat.opacity = fade * 0.96;
+        mawGlowMat.opacity = fade * 0.94;
+        fangMat.opacity = fade * 0.98;
+        abyssMat.opacity = fade * 0.96;
       }
     },
   });

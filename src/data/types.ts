@@ -220,6 +220,7 @@ export interface DummyDpsSnapshot {
   dps: number;
   comboDamage: number;
   peakDps: number;
+  maxHit: number;
   hits: number;
 }
 

@@ -170,12 +170,14 @@ test('DpsTracker: ローリング窓・コンボ失効・ピーク', () => {
   assert.ok(s);
   assert.equal(s.dps, 60);
   assert.equal(s.comboDamage, 300);
+  assert.equal(s.maxHit, 150);
   assert.equal(s.hits, 3);
   t.update(5.5);
   s = t.getSnapshot();
   assert.ok(s);
   assert.equal(s.dps, 40);
   assert.equal(s.peakDps, 60);
+  assert.equal(s.maxHit, 150);
   assert.equal(s.hits, 3);
   t.update(6.6);
   assert.equal(t.getSnapshot(), null);

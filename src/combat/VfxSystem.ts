@@ -696,7 +696,7 @@ export class VfxSystem {
       mode,
       mesh: g,
       position: g.position,
-      life: 35,
+      life: 90,
     };
     this.createdObjects.push(ent);
     this.trimCreatedObjects();
@@ -730,7 +730,7 @@ export class VfxSystem {
       mode: 'planted',
       mesh: g,
       position: g.position,
-      life: 35,
+      life: 90,
       aabbId,
     };
     this.createdObjects.push(ent);
@@ -746,7 +746,7 @@ export class VfxSystem {
       mode: 'planted',
       mesh,
       position: mesh.position,
-      life: 28,
+      life: 60,
     };
     this.createdObjects.push(ent);
     this.trimCreatedObjects();

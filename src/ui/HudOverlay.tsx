@@ -488,7 +488,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Training Dummy DPS Telemetry */}
       {hud.dummyDps && !menuOpen && !sandboxOpen && !hud.missionResult && (
-        <div className="pointer-events-none fixed top-56 right-6 w-44 origin-top-right scale-125 border border-amber-400/25 bg-[#07080d]/88 px-3 py-2">
+        <div className="pointer-events-none fixed top-56 right-6 w-48 origin-top-right scale-125 border border-amber-400/25 bg-[#07080d]/88 px-3 py-2">
           <div className="font-serif-jp text-[11px] font-bold tracking-widest text-amber-200">
             訓練カカシ DPS
           </div>
@@ -498,7 +498,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             </span>
             <span className="font-mono-num text-[9px] tracking-widest text-slate-400">DPS</span>
           </div>
-          <div className="mt-1.5 grid grid-cols-3 gap-1 text-[9px] text-slate-400">
+          <div className="mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1 text-[9px] text-slate-400">
             <div>
               <div>連撃</div>
               <div className="font-mono-num text-[11px] font-semibold text-slate-200">
@@ -506,15 +506,21 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               </div>
             </div>
             <div>
-              <div>最大</div>
+              <div>被弾数</div>
+              <div className="font-mono-num text-[11px] font-semibold text-slate-200">
+                {hud.dummyDps.hits}
+              </div>
+            </div>
+            <div>
+              <div>最大DPS</div>
               <div className="font-mono-num text-[11px] font-semibold text-amber-300">
                 {Math.round(hud.dummyDps.peakDps).toLocaleString()}
               </div>
             </div>
             <div>
-              <div>被弾数</div>
-              <div className="font-mono-num text-[11px] font-semibold text-slate-200">
-                {hud.dummyDps.hits}
+              <div>最大単発</div>
+              <div className="font-mono-num text-[11px] font-semibold text-orange-300">
+                {Math.round(hud.dummyDps.maxHit).toLocaleString()}
               </div>
             </div>
           </div>

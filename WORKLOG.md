@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 21:25 | 作業者: Antigravity
+- **作業内容**: ①訓練カカシDPSパネルに「最大単発ダメージ（`maxHit`）」を追加し、2×2グリッドで `最大DPS` と `最大単発` が重ならず見やすい表示へ改善 / ②いれーな創造物の自然消滅寿命を延長（浮遊剣・黒碑 `35s→90s`、羽 `28s→60s`）し、大量創造中に初期設置分が急激に消える現象を解消
+- **変更ファイル**: `src/data/types.ts`, `src/combat/DpsTracker.ts`, `src/ui/HudOverlay.tsx`, `src/combat/VfxSystem.ts`, `tests/save_manager.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（51/51件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 21:11 | 作業者: Antigravity
 - **作業内容**: いれーな混沌モード「完全解放（リリース）」の創造物吸収20個ダメージ上限を撤廃（1個ごとに+22%が無制限に加算され、ビーム太さ上限も3.2倍→5.0倍へ拡張）
 - **変更ファイル**: `src/combat/SkillExecutor.ts`, `WORKLOG.md`

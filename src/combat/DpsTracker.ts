@@ -14,6 +14,7 @@ export class DpsTracker {
   private comboDamage = 0;
   private hits = 0;
   private peakDps = 0;
+  private maxHit = 0;
   private lastHitSec = Number.NEGATIVE_INFINITY;
   private nowSec = 0;
 
@@ -25,6 +26,7 @@ export class DpsTracker {
     this.entries.push({ t: nowSec, damage });
     this.comboDamage += damage;
     this.hits += 1;
+    this.maxHit = Math.max(this.maxHit, damage);
     this.lastHitSec = nowSec;
     this.nowSec = nowSec;
     this.prune(nowSec);
@@ -45,6 +47,7 @@ export class DpsTracker {
     this.comboDamage = 0;
     this.hits = 0;
     this.peakDps = 0;
+    this.maxHit = 0;
     this.lastHitSec = Number.NEGATIVE_INFINITY;
   }
 
@@ -54,6 +57,7 @@ export class DpsTracker {
       dps: this.currentDps(),
       comboDamage: this.comboDamage,
       peakDps: this.peakDps,
+      maxHit: this.maxHit,
       hits: this.hits,
     };
   }

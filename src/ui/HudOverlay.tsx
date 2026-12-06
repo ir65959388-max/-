@@ -778,6 +778,21 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             </div>
           )}
 
+          {/* Row 1 (Other 5 Sorcerers): Unique Mechanic Status Bar */}
+          {hud.charId !== 'irena_oc' && hud.charGimmickBadge && (
+            <div className="flex items-center gap-2.5 bg-[#07090f]/82 border border-white/12 px-3 py-1 text-[11px] whitespace-nowrap">
+              <span
+                className="h-2 w-2 shrink-0"
+                style={{ backgroundColor: hud.charGimmickBadge.accent }}
+              />
+              <span className="font-serif-jp font-bold text-slate-100">
+                {hud.charGimmickBadge.label}
+              </span>
+              <span className="opacity-35 text-slate-400" aria-hidden="true">·</span>
+              <span className="text-slate-300">{hud.charGimmickBadge.detail}</span>
+            </div>
+          )}
+
           {/* Row 2: Unified Single-Row Skill Tiles (Q E R C H | X G) */}
           <div className="flex items-stretch justify-center gap-1.5 flex-wrap">
             {/* Q / E / R */}

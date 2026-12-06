@@ -1502,6 +1502,7 @@ export class GameEngine {
       destructionMaxMass: this.combat.getDestructionMaxMass(),
       irenaDrainPerSec: Number(this.combat.getIrenaMaintenanceDrain(this.vfx.createdObjects.length).toFixed(1)),
       irenaWeaponForm: this.player.irenaWeaponForm,
+      charGimmickBadge: this.combat.getCharGimmickBadge(),
       chainCount: this.combat.chainCount,
       flightActive: this.player.flightActive,
       simpleDomainActive: this.domain.simpleDomainActive,

@@ -273,3 +273,12 @@ test('Memory Remnants and Limit Break scale CombatSystem vitals and destructionM
   assert.equal(boosted.maxHp, Math.round(base.maxHp * 1.2));
   assert.equal(boosted.maxCe, Math.round(base.maxCe * 1.2));
 });
+
+test('All 5 non-Irena characters expose unique combat gimmick badges', () => {
+  assert.equal(new CombatSystem(getCharacterById('irena_oc'), 'slaughter_demon', [], 1, 0).getCharGimmickBadge(), undefined);
+  for (const id of ['yuji', 'megumi', 'gojo', 'sukuna', 'toji'] as const) {
+    const c = new CombatSystem(getCharacterById(id), 'slaughter_demon', [], 1, 0);
+    const badge = c.getCharGimmickBadge();
+    assert.ok(badge && badge.label.length > 0 && badge.detail.length > 0, `Missing gimmick badge for ${id}`);
+  }
+});

@@ -21,6 +21,8 @@ export interface SkillContext {
   stripBarrier: boolean;
   delayDomainPct: number;
   inChimeraDomain: boolean;
+  gojoBlueCharged?: boolean;
+  sukunaCleaveStacks?: number;
   dealDamageToEnemy: (
     enemy: EnemyInstance,
     damage: number,
@@ -306,11 +308,17 @@ export class SkillExecutor {
 
       // GOJO E: 術式反転「赫」 (Enhanced Blazing Repulsion Core + Mach Cones + Detonation Blast)
       case 'reversal_red': {
+        const blueResonance = Boolean(ctx.gojoBlueCharged);
+        const redDmg = baseDmg * (blueResonance ? 1.3 : 1.0);
+        const redLabel = blueResonance ? '蒼×赫・虚式共鳴' : '術式反転「赫」';
         const redMesh = vfx.buildReversalRedMesh();
         redMesh.position.copy(origin);
-        vfx.spawnMagicSigil(origin.clone().addScaledVector(aimDir, 1.2), 2.4, '#ef4444', 0.5, true);
-        vfx.spawnBeam(origin, aimDir, 26, 1.4, '#ffffff', '#ef4444', 0.45);
-        vfx.spawnSparkBurst(origin.clone().addScaledVector(aimDir, 1.5), 24, '#ef4444', '#ffffff', 14, 2.5, 0.5);
+        vfx.spawnMagicSigil(origin.clone().addScaledVector(aimDir, 1.2), 2.4, blueResonance ? '#a855f7' : '#ef4444', 0.5, true);
+        vfx.spawnBeam(origin, aimDir, 26, 1.4, '#ffffff', blueResonance ? '#a855f7' : '#ef4444', 0.45);
+        vfx.spawnSparkBurst(origin.clone().addScaledVector(aimDir, 1.5), 24, blueResonance ? '#a855f7' : '#ef4444', '#ffffff', 14, 2.5, 0.5);
+        if (blueResonance) {
+          ctx.onCutin('順転・反転の連鎖', '虚式共鳴・赫', '#a855f7');
+        }
 
         vfx.spawnProjectile({
           owner: 'player',
@@ -318,15 +326,15 @@ export class SkillExecutor {
           mesh: redMesh,
           position: origin.clone(),
           velocity: aimDir.clone().multiplyScalar(44),
-          radius: 2.4,
-          damage: baseDmg,
+          radius: blueResonance ? 2.8 : 2.4,
+          damage: redDmg,
           life: 0.95,
           piercing: true,
-          color: '#ef4444',
-          trailColor: '#ef4444',
-          label: '術式反転「赫」',
+          color: blueResonance ? '#a855f7' : '#ef4444',
+          trailColor: blueResonance ? '#a855f7' : '#ef4444',
+          label: redLabel,
           onExpire: (pos) => {
-            vfx.spawnShockwave(pos.clone().add(new THREE.Vector3(0, 0.6, 0)), '#ef4444', 0.8, 12.0, 0.45, true);
+            vfx.spawnShockwave(pos.clone().add(new THREE.Vector3(0, 0.6, 0)), blueResonance ? '#a855f7' : '#ef4444', 0.8, 12.0, 0.45, true);
             for (const e of enemies.getAllTargets()) {
               if (!e.alive || e.spec.isDummy) continue;
               const dist = e.position.distanceTo(pos);
@@ -337,7 +345,7 @@ export class SkillExecutor {
                 enemies.launchEnemy(e, 15, 0.5);
               }
             }
-            vfx.spawnExplosion(pos, '#ef4444', 9.2, 0.65);
+            vfx.spawnExplosion(pos, blueResonance ? '#a855f7' : '#ef4444', 9.2, 0.65);
             vfx.spawnDebrisBurst(pos, 12, '#1f2937', '#ef4444', 14, 0.9);
             vfx.spawnSparkBurst(pos, 26, '#ef4444', '#ffffff', 16, 4.0, 0.62);
             audio.playExplosion(1.15);
@@ -436,7 +444,15 @@ export class SkillExecutor {
 
       // SUKUNA R: 竈「開」 (Enhanced Flame Arrow + Towering Pillar of Fire Explosion)
       case 'fuga_open': {
-        ctx.onCutin('御廚子・極炎', '竈「開」', '#f97316');
+        const stacks = Math.min(10, ctx.sukunaCleaveStacks ?? 0);
+        const stackMult = 1 + stacks * 0.06;
+        const fugaDmg = baseDmg * stackMult;
+        const blastRadius = 11.0 + stacks * 0.5;
+        ctx.onCutin(
+          stacks >= 5 ? `斬撃刻印 ${stacks} 解放` : '御廚子・極炎',
+          stacks >= 5 ? '極・竈「開」' : '竈「開」',
+          '#f97316',
+        );
         vfx.spawnMagicSigil(origin, 3.8, '#f97316', 0.65, true);
         const arrowGroup = new THREE.Group();
         const arrow = new THREE.Mesh(
@@ -457,19 +473,23 @@ export class SkillExecutor {
           mesh: arrowGroup,
           position: origin.clone(),
           velocity: aimDir.clone().multiplyScalar(38),
-          radius: 2.3,
-          damage: baseDmg,
+          radius: 2.3 + stacks * 0.08,
+          damage: fugaDmg,
           life: 1.5,
           color: '#f97316',
           trailColor: '#fb923c',
-          label: '竈「開」',
+          label: stacks >= 5 ? '極・竈「開」' : '竈「開」',
           onExpire: (pos) => {
-            vfx.spawnFlamePillar(pos.clone().setY(Math.max(0, pos.y - 1)), 10.5);
-            vfx.spawnShockwave(pos.clone().setY(Math.max(0.3, pos.y - 0.6)), '#f97316', 0.8, 14.0, 0.5, true);
+            vfx.spawnFlamePillar(pos.clone().setY(Math.max(0, pos.y - 1)), blastRadius);
+            vfx.spawnShockwave(pos.clone().setY(Math.max(0.3, pos.y - 0.6)), '#f97316', 0.8, blastRadius + 3.5, 0.5, true);
             vfx.spawnSparkBurst(pos.clone(), 28, '#fb923c', '#fef08a', 15, 4.2, 0.6);
             audio.playExplosion(1.4);
             player.triggerCameraShake(0.65);
-            aoeHit(pos, 11.0, baseDmg * 0.65, '竈「開」爆炎', '#fb923c', { breaksShell: true, ignoreDefense: true });
+            aoeHit(pos, blastRadius, fugaDmg * 0.65, stacks >= 5 ? '極・竈爆炎' : '竈「開」爆炎', '#fb923c', {
+              breaksShell: true,
+              ignoreDefense: true,
+              stunDuration: stacks >= 5 ? 1.1 : 0,
+            });
           },
         });
         audio.playSkillCast(0.75);

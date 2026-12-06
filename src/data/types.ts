@@ -358,6 +358,8 @@ export interface MissionResultState {
 
 export type IrenaWeaponForm = 'sword' | 'hammer' | 'spear';
 
+export type TojiWeaponStance = 'playful_cloud' | 'inverted_spear' | 'split_soul';
+
 export type TimeOfDay = 'day' | 'dusk' | 'night';
 
 export interface SandboxState {
@@ -412,6 +414,7 @@ export interface HudSnapshot {
   destructionMaxMass: number;
   irenaDrainPerSec: number;
   irenaWeaponForm: IrenaWeaponForm;
+  charGimmickBadge?: { label: string; detail: string; accent: string };
   chainCount: number;
   flightActive: boolean;
   simpleDomainActive: boolean;

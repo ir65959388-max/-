@@ -8,6 +8,7 @@ import {
   type IrenaWeaponForm,
   type SandboxState,
   type SkillSpec,
+  type TojiWeaponStance,
 } from '../data';
 import type { InputManager } from '../core/InputManager';
 import type { AudioSynth } from '../core/AudioSynth';
@@ -92,6 +93,12 @@ export class CombatSystem {
   private blackFlashWindowDuration = 0.28;
   private blackFlashTarget: EnemyInstance | null = null;
   private rctAudioTimer = 0;
+
+  public megumiShadowAmbushTimer = 0;
+  private activeShikigamiCount = 0;
+  public gojoBlueChargedTimer = 0;
+  public sukunaCleaveStacks = 0;
+  public tojiStance: TojiWeaponStance = 'playful_cloud';
 
   private charSpec: CharacterSpec;
   private toolSpec: CursedToolSpec;
@@ -279,6 +286,68 @@ export class CombatSystem {
     return this.toolSpec.name;
   }
 
+  public getCharGimmickBadge(): { label: string; detail: string; accent: string } | undefined {
+    switch (this.charSpec.id) {
+      case 'yuji': {
+        const stacks = this.zoneTimer > 0 ? Math.min(4, Math.max(0, this.blackFlashStreak - 1)) : 0;
+        return {
+          label: `黒閃連鎖 ${stacks}/4`,
+          detail: stacks > 0 ? `全火力 +${stacks * 12}%` : '黒閃でCT短縮・連鎖強化',
+          accent: '#ef4444',
+        };
+      }
+      case 'megumi': {
+        const count = Math.min(4, this.activeShikigamiCount);
+        const ambush = this.megumiShadowAmbushTimer > 0 ? ' · 影潜り強襲待機(+35%)' : '';
+        return {
+          label: `式神共鳴 ${count}体`,
+          detail: `術式+${count * 8}% / CE+${(count * 1.5).toFixed(1)}/s${ambush}`,
+          accent: '#3b82f6',
+        };
+      }
+      case 'gojo': {
+        if (this.gojoBlueChargedTimer > 0) {
+          return {
+            label: `蒼収束 ${this.gojoBlueChargedTimer.toFixed(1)}s`,
+            detail: '「赫」で虚式共鳴（+30%・茈CT-3s）',
+            accent: '#a855f7',
+          };
+        }
+        return {
+          label: '無下限「無限」',
+          detail: '「蒼」→「赫」で虚式共鳴',
+          accent: '#38bdf8',
+        };
+      }
+      case 'sukuna': {
+        const bonus = this.sukunaCleaveStacks * 6;
+        return {
+          label: `斬撃刻印 ${this.sukunaCleaveStacks}/10`,
+          detail:
+            this.sukunaCleaveStacks >= 5
+              ? `極・竈「開」解放（+${bonus}%）`
+              : `竈「開」威力 +${bonus}%`,
+          accent: this.sukunaCleaveStacks >= 5 ? '#f97316' : '#ef4444',
+        };
+      }
+      case 'toji': {
+        const label =
+          this.tojiStance === 'playful_cloud'
+            ? '游雲（剛力+25%）'
+            : this.tojiStance === 'inverted_spear'
+              ? '天逆鉾（術式解除・領域遅延）'
+              : '釈魂刀（防御無視・踏み込み+15%）';
+        return {
+          label,
+          detail: 'Z / ホイールで特級呪具切替（硬直キャンセル）',
+          accent: '#a855f7',
+        };
+      }
+      default:
+        return undefined;
+    }
+  }
+
   public getVowStatuses(missionTime: number): { id: string; name: string; active: boolean }[] {
     return this.vows.map((v) => {
       let active = true;
@@ -330,6 +399,12 @@ export class CombatSystem {
     }
     if (this.chaosTimer > 0) {
       mult *= 1.28;
+    }
+    if (this.charSpec.id === 'yuji' && this.zoneTimer > 0 && this.blackFlashStreak > 1) {
+      mult *= 1 + Math.min(4, this.blackFlashStreak - 1) * 0.12;
+    }
+    if (this.charSpec.id === 'megumi' && !isPhysical && this.activeShikigamiCount > 0) {
+      mult *= 1 + Math.min(4, this.activeShikigamiCount) * 0.08;
     }
     return mult;
   }
@@ -642,6 +717,13 @@ export class CombatSystem {
     if (this.remnantBarrierCooldown > 0) {
       this.remnantBarrierCooldown = Math.max(0, this.remnantBarrierCooldown - dt);
     }
+    if (this.megumiShadowAmbushTimer > 0) {
+      this.megumiShadowAmbushTimer = Math.max(0, this.megumiShadowAmbushTimer - dt);
+    }
+    if (this.gojoBlueChargedTimer > 0) {
+      this.gojoBlueChargedTimer = Math.max(0, this.gojoBlueChargedTimer - dt);
+    }
+    this.activeShikigamiCount = shikigami.getActiveCount();
     for (let i = 0; i < 3; i++) {
       if (this.skillCooldowns[i] > 0) {
         this.skillCooldowns[i] = Math.max(0, this.skillCooldowns[i] - dt);
@@ -668,6 +750,9 @@ export class CombatSystem {
         this.ce = this.maxCe;
       } else {
         let regen = this.charSpec.ceRegen * (1 + (this.refinementLv - 1) * 0.05);
+        if (this.charSpec.id === 'megumi' && this.activeShikigamiCount > 0) {
+          regen += Math.min(4, this.activeShikigamiCount) * 1.5;
+        }
         if (this.hasRemnant('remnant_megumi')) regen += 2.5;
         if (this.getOvertimeState(missionTime) === 'overtime') regen *= 1.55;
         if (this.flowerDebuffTimer > 0) regen *= 0.45;
@@ -758,6 +843,36 @@ export class CombatSystem {
       if (player.diveImpactPending) {
         this.executeIrenaDiveImpact(missionTime, player, enemies, vfx, audio, callbacks);
       }
+    }
+
+    // 0B. Toji Cursed Tool Stance Switch (Z / Mouse Wheel) with recovery cancel
+    if (this.charSpec.id === 'toji') {
+      const wheelDir = input.consumeWheelDirection();
+      const switchKey = input.wasPressed('KeyZ');
+      if (switchKey || wheelDir !== 0) {
+        const order: TojiWeaponStance[] = ['playful_cloud', 'inverted_spear', 'split_soul'];
+        const curIdx = order.indexOf(this.tojiStance);
+        const step = wheelDir < 0 ? -1 : 1;
+        this.tojiStance = order[(curIdx + step + order.length) % order.length];
+        this.meleeCooldown = 0;
+        player.swingAnimTimer = 0;
+        vfx.spawnWeaponMorphVfx(player.position, '#a855f7');
+        audio.playUiClick();
+      }
+    }
+
+    // 0C. Megumi Shadow Dive on Blink -> empowers next melee strike (+35%)
+    if (player.blinkJustTriggered && this.charSpec.id === 'megumi') {
+      this.megumiShadowAmbushTimer = 2.6;
+      vfx.spawnSparkBurst(
+        player.position.clone().add(new THREE.Vector3(0, 0.9, 0)),
+        12,
+        '#0f172a',
+        '#3b82f6',
+        8,
+        2.4,
+        0.38,
+      );
     }
 
     if (player.blinkJustTriggered && this.hasRemnant('remnant_megumi')) {
@@ -970,6 +1085,30 @@ export class CombatSystem {
             this.skillCooldowns[i] = sk.cooldown;
           }
           this.domainGauge = Math.min(100, this.domainGauge + 8);
+          let gojoBlueCharged = false;
+          if (this.charSpec.id === 'gojo') {
+            if (sk.id === 'lapse_blue') {
+              this.gojoBlueChargedTimer = 8.0;
+            } else if (sk.id === 'reversal_red' && this.gojoBlueChargedTimer > 0) {
+              gojoBlueCharged = true;
+              this.gojoBlueChargedTimer = 0;
+              this.skillCooldowns[2] = Math.max(0, this.skillCooldowns[2] - 3.0);
+            }
+          }
+          let sukunaStacksForCast = 0;
+          if (this.charSpec.id === 'sukuna') {
+            if (sk.id === 'dismantle') {
+              this.sukunaCleaveStacks = Math.min(10, this.sukunaCleaveStacks + 1);
+            } else if (sk.id === 'cleave') {
+              this.sukunaCleaveStacks = Math.min(10, this.sukunaCleaveStacks + 2);
+            } else if (sk.id === 'fuga_open') {
+              sukunaStacksForCast =
+                domain.activeDomain?.id === 'malevolent_shrine'
+                  ? Math.max(5, this.sukunaCleaveStacks)
+                  : this.sukunaCleaveStacks;
+              this.sukunaCleaveStacks = 0;
+            }
+          }
           this.skillExecutor.execute(sk, {
             charSpec: this.charSpec,
             player,
@@ -984,6 +1123,8 @@ export class CombatSystem {
             stripBarrier: Boolean(this.toolSpec.effects.stripBarrier),
             delayDomainPct: this.toolSpec.effects.delayEnemyDomain ?? 0,
             inChimeraDomain: domain.activeDomain?.id === 'chimera_shadow_garden',
+            gojoBlueCharged,
+            sukunaCleaveStacks: sukunaStacksForCast,
             dealDamageToEnemy: (e, dmg, opts) => {
               const res = enemies.applyDamage(
                 e,
@@ -1461,6 +1602,14 @@ export class CombatSystem {
     audio.playSlash(1.0 + step * 0.14);
 
     let hitEnemy: EnemyInstance | null = null;
+    const isToji = this.charSpec.id === 'toji';
+    const tojiDmgMult = isToji && this.tojiStance === 'playful_cloud' ? 1.25 : 1.0;
+    const tojiSpear = isToji && this.tojiStance === 'inverted_spear';
+    const tojiSoul = isToji && this.tojiStance === 'split_soul';
+    const shadowAmbush = this.charSpec.id === 'megumi' && this.megumiShadowAmbushTimer > 0;
+    if (tojiSoul) {
+      player.velocity.addScaledVector(forward, 2.2);
+    }
     for (const e of enemies.getAllTargets()) {
       const dist = e.position.distanceTo(hitCenter);
       if (dist <= reach * 0.88 + e.spec.scale) {
@@ -1469,20 +1618,38 @@ export class CombatSystem {
         const stepMult = (step === 2 ? 1.45 : step === 1 ? 1.15 : 1.0) * formDmgMult;
         const parkourMult = this.charSpec.flightType === 'parkour_master' && (!player.grounded || player.isParkourBoostActive()) ? 1.22 : 1.0;
         const breakRemnantMult = this.hasRemnant('remnant_sukuna') && e.breakTimer > 0 ? 1.2 : 1.0;
-        const dmg = this.charSpec.baseAtk * stepMult * parkourMult * breakRemnantMult * this.getDamageMultiplier(missionTime, true);
+        const ambushMult = shadowAmbush ? 1.35 : 1.0;
+        const dmg =
+          this.charSpec.baseAtk *
+          stepMult *
+          parkourMult *
+          breakRemnantMult *
+          tojiDmgMult *
+          ambushMult *
+          this.getDamageMultiplier(missionTime, true);
         const res = enemies.applyDamage(
           e,
           dmg,
           {
-            ignoreDefense: Boolean(this.toolSpec.effects.ignoreDefense) || (isIrena && form === 'spear' && step === 2),
-            breaksShell: Boolean(this.toolSpec.effects.stripBarrier) || (isIrena && form === 'hammer'),
-            delayDomainPct: this.toolSpec.effects.delayEnemyDomain,
+            ignoreDefense:
+              Boolean(this.toolSpec.effects.ignoreDefense) ||
+              (isIrena && form === 'spear' && step === 2) ||
+              tojiSoul,
+            breaksShell:
+              Boolean(this.toolSpec.effects.stripBarrier) ||
+              (isIrena && form === 'hammer') ||
+              (isToji && this.tojiStance === 'playful_cloud' && step === 2) ||
+              tojiSpear,
+            delayDomainPct: (this.toolSpec.effects.delayEnemyDomain ?? 0) + (tojiSpear ? 0.03 : 0),
             stunDuration: step === 2 ? 0.45 : isIrena && form === 'hammer' ? 0.3 : 0,
           },
           audio,
           vfx,
           callbacks.onCutin,
         );
+        if (this.charSpec.id === 'sukuna') {
+          this.sukunaCleaveStacks = Math.min(10, this.sukunaCleaveStacks + 1);
+        }
         this.metrics.recordDamageDealt(res.dealt);
         this.registerHitChain();
         // Stylish air-juggle suspension when fighting airborne!
@@ -1548,6 +1715,10 @@ export class CombatSystem {
       }
     }
 
+    if (shadowAmbush && hitEnemy) {
+      this.megumiShadowAmbushTimer = 0;
+    }
+
     // Open Black Flash timing window on 3rd combo hit (0.14s base, 0.28s Yuji, x2 on Last Stand)
     if (step === 2 && hitEnemy) {
       if (this.hasRemnant('remnant_yuji') && Math.random() < 0.22) {
@@ -1590,7 +1761,15 @@ export class CombatSystem {
     const chained = this.zoneTimer > 0 ? this.blackFlashStreak : 0;
     this.blackFlashStreak = chained + 1;
     const streakStep = Math.min(4, chained);
-    this.zoneTimer = this.charSpec.zoneDuration;
+    this.zoneTimer =
+      this.charSpec.id === 'yuji' && this.zoneTimer > 0
+        ? Math.min(this.charSpec.zoneDuration + 8, this.zoneTimer + 3.0)
+        : this.charSpec.zoneDuration;
+    if (this.charSpec.id === 'yuji') {
+      for (let i = 0; i < 3; i++) {
+        this.skillCooldowns[i] = Math.max(0, this.skillCooldowns[i] - 1.2);
+      }
+    }
     if (this.maxCe > 0) this.ce = Math.min(this.maxCe, this.ce + 40 + streakStep * 8);
     this.domainGauge = Math.min(100, this.domainGauge + 30 + streakStep * 5);
 

@@ -33,6 +33,10 @@ export class ShikigamiManager {
     return this.units.some((u) => u.kind === 'divine_dog' && u.life > 0);
   }
 
+  public getActiveCount(): number {
+    return this.units.length;
+  }
+
   public getTauntPosition(): THREE.Vector3 | null {
     for (const u of this.units) {
       if (u.tauntsEnemies) return u.position;

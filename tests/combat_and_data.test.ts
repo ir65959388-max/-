@@ -300,7 +300,7 @@ test('Irena Chaos gauge locks during Chaos Mode, drains 3x for objects, and uses
   combat.addDomainGauge(50);
   assert.equal(combat.domainGauge, 9);
 
-  // 3x maintenance drain outside Chaos Mode
+  // 2x maintenance drain outside Chaos Mode
   combat.chaosTimer = 0;
-  assert.ok(Math.abs(combat.getIrenaMaintenanceDrain(10) - 27) < 1e-6);
+  assert.ok(Math.abs(combat.getIrenaMaintenanceDrain(10) - 18) < 1e-6);
 });

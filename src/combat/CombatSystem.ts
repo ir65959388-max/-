@@ -214,7 +214,7 @@ export class CombatSystem {
     ) {
       return 0;
     }
-    return createdCount * 1.65 + createdCount * createdCount * 0.105;
+    return createdCount * 1.1 + createdCount * createdCount * 0.07;
   }
 
   public addDomainGauge(amount: number): void {

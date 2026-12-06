@@ -758,7 +758,6 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 <span className="font-mono-num">
                   <span className="font-semibold text-orange-400">創造</span>{' '}
                   <strong className="font-bold text-white">{hud.createdObjectsCount}</strong>
-                  <span className="text-slate-400">/24</span>
                   {hud.irenaDrainPerSec > 0 && (
                     <span className="ml-1 text-[10px] text-rose-300">(-{hud.irenaDrainPerSec}/s)</span>
                   )}

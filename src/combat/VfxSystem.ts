@@ -756,10 +756,7 @@ export class VfxSystem {
 
 
   private trimCreatedObjects(): void {
-    while (this.createdObjects.length > 24) {
-      const oldest = this.createdObjects.shift()!;
-      this.disposeCreatedObject(oldest);
-    }
+    // Unlimited created objects; natural lifetime expiration handles cleanup
   }
 
   private disposeCreatedObject(obj: CreatedObjectEntity): void {

@@ -345,12 +345,15 @@ export interface MissionResultState {
 
 export type IrenaWeaponForm = 'sword' | 'hammer' | 'spear';
 
+export type TimeOfDay = 'day' | 'dusk' | 'night';
+
 export interface SandboxState {
   enabled: boolean;
   infiniteCe: boolean;
   godMode: boolean;
   infiniteChaos: boolean;
   freezeAi: boolean;
+  timeOfDay?: TimeOfDay;
 }
 
 export interface AssistHudState {

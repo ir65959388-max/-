@@ -26,7 +26,12 @@ import { InputManager } from './InputManager';
 import { SaveManager } from './SaveManager';
 import { createProceduralTextures, type ProceduralTextureSet } from '../world/ProceduralTextures';
 import { PhysicsAABB } from '../world/PhysicsAABB';
-import { AreaBuilder, type HubStation } from '../world/AreaBuilder';
+import {
+  applyTimeOfDayToArea,
+  AreaBuilder,
+  type BuiltAreaResult,
+  type HubStation,
+} from '../world/AreaBuilder';
 import { PostProcessPipeline } from '../world/PostProcessPipeline';
 import { disposeObject3D, disposeTextureRecord } from './ResourceDisposal';
 import { TobariSystem } from '../world/TobariSystem';
@@ -98,6 +103,7 @@ export class GameEngine {
 
   private currentAreaRoot: THREE.Group | null = null;
   private currentAreaUpdate: ((dt: number, elapsed: number) => void) | null = null;
+  private currentBuiltArea: BuiltAreaResult | null = null;
   private currentArea: AreaSpec;
   private hubStations: HubStation[] = [];
   private activeMission: MissionSpec | null = null;
@@ -236,6 +242,7 @@ export class GameEngine {
     this.dpsTracker.reset();
     this.lockedEnemyId = null;
     this.currentAreaUpdate = null;
+    this.currentBuiltArea = null;
     this.slowMoTimer = 0;
     this.slowMoScale = 1.0;
     this.damageFlashAlpha = 0;
@@ -259,9 +266,13 @@ export class GameEngine {
     const hubArea = getAreaById('hub_jujutsu_high');
     this.currentArea = hubArea;
     const built = this.areaBuilder.build(hubArea, this.scene, this.physics, this.isSoftwareGl);
+    this.currentBuiltArea = built;
     this.currentAreaRoot = built.root;
     this.currentAreaUpdate = built.update;
     this.hubStations = built.hubStations;
+    if (this.combat.sandbox.timeOfDay) {
+      applyTimeOfDayToArea(this.scene, built, this.combat.sandbox.timeOfDay);
+    }
     this.domain.captureBaseEnvironment();
     this.postProcess.setAreaMood(true, false);
     this.environmentFx.setup(
@@ -294,6 +305,7 @@ export class GameEngine {
     this.hubStations = [];
 
     const built = this.areaBuilder.build(area, this.scene, this.physics, this.isSoftwareGl);
+    this.currentBuiltArea = built;
     this.currentAreaRoot = built.root;
     this.currentAreaUpdate = built.update;
     this.domain.captureBaseEnvironment();
@@ -395,9 +407,13 @@ export class GameEngine {
     this.combat.sandbox.enabled = true;
 
     const built = this.areaBuilder.build(area, this.scene, this.physics, this.isSoftwareGl);
+    this.currentBuiltArea = built;
     this.currentAreaRoot = built.root;
     this.currentAreaUpdate = built.update;
     this.hubStations = area.isHub ? built.hubStations : [];
+    if (this.combat.sandbox.timeOfDay) {
+      applyTimeOfDayToArea(this.scene, built, this.combat.sandbox.timeOfDay);
+    }
     this.domain.captureBaseEnvironment();
     this.postProcess.setAreaMood(area.isHub, area.id === 'shinjuku_showdown');
     this.environmentFx.setup(
@@ -614,6 +630,10 @@ export class GameEngine {
     if (patch.infiniteChaos) {
       this.combat.domainGauge = 100;
       this.combat.burnoutTimer = 0;
+    }
+    if (patch.timeOfDay && this.currentBuiltArea) {
+      applyTimeOfDayToArea(this.scene, this.currentBuiltArea, patch.timeOfDay);
+      this.domain.captureBaseEnvironment();
     }
     this.emitHudSnapshot();
   }

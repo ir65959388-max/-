@@ -779,40 +779,41 @@ export class SkillExecutor {
         ctx.onCutin('混沌・破壊顕現', '混沌喰い（カオス・イーター）', '#d4af37');
         const originPos = player.position.clone();
         vfx.spawnChaosEaterDragon(originPos);
-        player.launchSkyward(22.5);
+        player.launchSkyward(9.0);
         player.flightActive = true;
-        player.triggerCameraShake(0.72);
+        player.triggerCameraShake(0.65);
         audio.playDragonRoar();
 
         for (const e of enemies.getAllTargets()) {
           const dist = e.position.distanceTo(originPos);
-          if (dist <= 16.0 + e.spec.scale && dist > 1.2) {
-            e.position.lerp(originPos, 0.35);
+          if (dist <= 18.0 + e.spec.scale && dist > 1.0) {
+            e.position.lerp(originPos, 0.52);
           }
         }
 
-        aoeHit(originPos, 15.5, baseDmg * 0.45, '混沌喰い・顎撃', '#f5d061', {
+        aoeHit(originPos, 17.0, baseDmg * 0.35, '混沌喰い・丸呑', '#f5d061', {
           breaksShell: true,
           ignoreDefense: true,
-          stunDuration: 1.0,
+          stunDuration: 1.5,
         });
 
         window.setTimeout(() => {
-          player.triggerCameraShake(0.65);
-          audio.playExplosion(1.1);
+          player.launchSkyward(20.0);
+          player.triggerCameraShake(0.78);
+          audio.playExplosion(1.2);
           for (const e of enemies.getAllTargets()) {
-            if (e.position.distanceTo(originPos) <= 16.0 + e.spec.scale) {
-              ctx.dealDamageToEnemy(e, baseDmg * 0.7, {
+            if (e.position.distanceTo(originPos) <= 17.5 + e.spec.scale) {
+              ctx.dealDamageToEnemy(e, baseDmg * 0.85, {
                 label: '混沌喰い・噛砕',
                 color: '#fde047',
                 breaksShell: true,
                 ignoreDefense: true,
-                stunDuration: 1.4,
+                stunDuration: 1.5,
               });
-              enemies.launchEnemy(e, 14.0, 0.55);
+              enemies.launchEnemy(e, 15.0, 0.58);
             }
           }
-        }, 420);
+        }, 1420);
         break;
       }
     }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AreaSpec } from '../data';
+import type { AreaSpec, TimeOfDay } from '../data';
 import { PhysicsAABB } from './PhysicsAABB';
 import type { ProceduralTextureSet } from './ProceduralTextures';
 import {
@@ -34,6 +34,66 @@ export interface BuiltAreaResult {
   hemiLight: THREE.HemisphereLight;
   skyMesh: THREE.Mesh;
   update: (dt: number, elapsed: number) => void;
+}
+
+export function applyTimeOfDayToArea(
+  scene: THREE.Scene,
+  built: BuiltAreaResult,
+  mode: TimeOfDay,
+): void {
+  const skyMat = built.skyMesh.material;
+  const uniforms =
+    skyMat instanceof THREE.ShaderMaterial ? skyMat.uniforms : null;
+
+  if (mode === 'day') {
+    scene.background = new THREE.Color('#7ec8ff');
+    scene.fog = new THREE.FogExp2('#b8dcff', 0.0022);
+    built.hemiLight.color.set('#e0f2fe');
+    built.hemiLight.groundColor.set('#64748b');
+    built.hemiLight.intensity = 1.25;
+    built.keyLight.color.set('#fffbeb');
+    built.keyLight.intensity = 2.4;
+    built.keyLight.position.set(36, 75, 42);
+    if (uniforms) {
+      uniforms.uTop?.value.set('#2563eb');
+      uniforms.uHorizon?.value.set('#bae6fd');
+      uniforms.uFog?.value.set('#b8dcff');
+      if (uniforms.uIsDay) uniforms.uIsDay.value = 1.0;
+      if (uniforms.uIsTwilight) uniforms.uIsTwilight.value = 0.0;
+    }
+  } else if (mode === 'dusk') {
+    scene.background = new THREE.Color('#1a1226');
+    scene.fog = new THREE.FogExp2('#2c1e2e', 0.0065);
+    built.hemiLight.color.set('#6c5887');
+    built.hemiLight.groundColor.set('#241818');
+    built.hemiLight.intensity = 0.72;
+    built.keyLight.color.set('#ff9d62');
+    built.keyLight.intensity = 1.9;
+    built.keyLight.position.set(-56, 17, -76);
+    if (uniforms) {
+      uniforms.uTop?.value.set('#1a1226');
+      uniforms.uHorizon?.value.set('#78353c');
+      uniforms.uFog?.value.set('#2c1e2e');
+      if (uniforms.uIsDay) uniforms.uIsDay.value = 0.0;
+      if (uniforms.uIsTwilight) uniforms.uIsTwilight.value = 1.0;
+    }
+  } else {
+    scene.background = new THREE.Color('#070b14');
+    scene.fog = new THREE.FogExp2('#0b1120', 0.0068);
+    built.hemiLight.color.set('#475569');
+    built.hemiLight.groundColor.set('#0f172a');
+    built.hemiLight.intensity = 0.56;
+    built.keyLight.color.set('#93c5fd');
+    built.keyLight.intensity = 1.32;
+    built.keyLight.position.set(44, 48, -74);
+    if (uniforms) {
+      uniforms.uTop?.value.set('#070b14');
+      uniforms.uHorizon?.value.set('#0f172a');
+      uniforms.uFog?.value.set('#0b1120');
+      if (uniforms.uIsDay) uniforms.uIsDay.value = 0.0;
+      if (uniforms.uIsTwilight) uniforms.uIsTwilight.value = 0.0;
+    }
+  }
 }
 
 function seededRandom(seed: number): () => number {
@@ -78,6 +138,7 @@ export class AreaBuilder {
         uTop: { value: new THREE.Color(area.skyColor) },
         uHorizon: { value: new THREE.Color(area.horizonColor) },
         uFog: { value: new THREE.Color(area.fogColor) },
+        uIsDay: { value: 0.0 },
         uIsTwilight: { value: area.isHub ? 1.0 : 0.0 },
         uIsShinjuku: { value: isShinjuku ? 1.0 : 0.0 },
       },
@@ -93,6 +154,7 @@ export class AreaBuilder {
         uniform vec3 uTop;
         uniform vec3 uHorizon;
         uniform vec3 uFog;
+        uniform float uIsDay;
         uniform float uIsTwilight;
         uniform float uIsShinjuku;
         varying vec3 vWorld;
@@ -108,7 +170,19 @@ export class AreaBuilder {
           float h = clamp(dir.y, 0.0, 1.0);
 
           vec3 col;
-          if (uIsTwilight > 0.5) {
+          if (uIsDay > 0.5) {
+            col = mix(uHorizon, uTop, pow(h, 0.55));
+            vec3 sunDir = normalize(vec3(0.38, 0.76, 0.52));
+            float sunDot = max(dot(dir, sunDir), 0.0);
+            col += vec3(1.0, 0.96, 0.85) * pow(sunDot, 14.0) * 0.35;
+            col += vec3(1.0, 0.99, 0.92) * smoothstep(0.995, 0.999, sunDot) * 0.9;
+
+            float cloudA = sin(dir.x * 5.0 + dir.z * 3.5) * cos(dir.z * 6.0 - dir.x * 3.0);
+            float cloudShape = clamp(cloudA * 0.5 + 0.5, 0.0, 1.0);
+            float cloudBand = smoothstep(0.08, 0.28, h) * (1.0 - smoothstep(0.35, 0.72, h));
+            col = mix(col, vec3(0.96, 0.98, 1.0), cloudShape * cloudBand * 0.28);
+            col = mix(col, uFog, exp(-h * 8.5) * 0.45);
+          } else if (uIsTwilight > 0.5) {
             // 3-stop dusk gradient: warm amber-crimson horizon -> violet mid-sky -> deep twilight indigo zenith
             vec3 sunsetBand = vec3(0.76, 0.34, 0.24);
             vec3 midViolet = mix(uHorizon, vec3(0.24, 0.16, 0.30), 0.45);

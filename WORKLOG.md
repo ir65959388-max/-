@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 10:40 | 作業者: Antigravity
+- **作業内容**: ①訓練場・ステージの時間帯切替（昼/夕/夜）を実装（`types.ts` に `TimeOfDay`・`SandboxState.timeOfDay`、`AreaBuilder.ts` に昼空シェーダー分岐＆`applyTimeOfDayToArea`、`GameEngine.ts` でリアルタイム反映、`FreeBattleDrawer.tsx` に昼・夕・夜ボタン追加） / ②「混沌喰い（カオス・イーター）」を超巨大サメ映画風丸呑み仕様へ強化（`IrenaVfx.ts` で直径約13m級の超巨大顎・漆黒の喉渦・12本牙リングを構築し地面出現時間を約1.5倍の2.35sへ延長、`SkillExecutor.ts` で吸引＋1.42秒後の噛砕タイミング同期）
+- **変更ファイル**: `src/data/types.ts`, `src/world/AreaBuilder.ts`, `src/core/GameEngine.ts`, `src/ui/FreeBattleDrawer.tsx`, `src/combat/vfx/IrenaVfx.ts`, `src/combat/SkillExecutor.ts`, `WORKLOG.md`
+- **検証**: `npm test`（46/46件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 10:32 | 作業者: Antigravity
 - **作業内容**: いれーな「混沌喰い（カオス・イーター）」を大顎ドラゴン演出＆2段噛砕仕様へ刷新（`IrenaVfx.ts` で細長いヘビ型から巨大な開閉式大顎・牙・角・翼ヒレを持つドラゴンへ変更し、真下から口を開けて迫り上がり自分ごと噛みついて上空へ突き抜けるアニメーションを実装 / `SkillExecutor.ts` で周囲の敵を引き寄せて2段ヒット＋噛砕打ち上げへ調整）
 - **変更ファイル**: `src/combat/vfx/IrenaVfx.ts`, `src/combat/SkillExecutor.ts`, `WORKLOG.md`

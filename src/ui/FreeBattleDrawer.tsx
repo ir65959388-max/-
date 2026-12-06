@@ -1,6 +1,6 @@
 import React from 'react';
-import { Trash2, X, HeartPulse, MapPin } from 'lucide-react';
-import { AREAS, ENEMIES, type SandboxState } from '../data';
+import { Trash2, X, HeartPulse, MapPin, Sun, Sunset, Moon } from 'lucide-react';
+import { AREAS, ENEMIES, type SandboxState, type TimeOfDay } from '../data';
 
 interface FreeBattleDrawerProps {
   open: boolean;
@@ -33,11 +33,17 @@ export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
 }) => {
   if (!open) return null;
 
-  const toggleItems: { key: keyof Omit<SandboxState, 'enabled'>; label: string; desc: string }[] = [
+  const toggleItems: { key: keyof Omit<SandboxState, 'enabled' | 'timeOfDay'>; label: string; desc: string }[] = [
     { key: 'infiniteCe', label: '呪力無限', desc: '消費0で術式・ブリンクを連発' },
     { key: 'godMode', label: '無敵モード', desc: '敵の攻撃・領域ダメージを無効化' },
     { key: 'infiniteChaos', label: '混沌・ゲージ維持', desc: 'ゲージ常時100%＆混沌時間を維持' },
     { key: 'freezeAi', label: '敵AI停止', desc: 'コンボ・空中打ち上げ練習向け' },
+  ];
+
+  const timeOptions: { id: TimeOfDay; label: string; icon: React.ReactNode }[] = [
+    { id: 'day', label: '昼（快晴）', icon: <Sun className="h-3.5 w-3.5 text-sky-300" /> },
+    { id: 'dusk', label: '夕（高専）', icon: <Sunset className="h-3.5 w-3.5 text-amber-300" /> },
+    { id: 'night', label: '夜（月明）', icon: <Moon className="h-3.5 w-3.5 text-indigo-300" /> },
   ];
 
   const minorEnemies = ENEMIES.filter((e) => !e.isBoss);
@@ -74,6 +80,33 @@ export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
 
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
+        {/* 0. Time of Day */}
+        <section>
+          <div className="flex items-center gap-2">
+            <div className="h-3.5 w-[2px] bg-sky-400" />
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200">訓練場・ステージ時間帯</h3>
+          </div>
+          <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+            {timeOptions.map((opt) => {
+              const active = sandbox.timeOfDay === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => onToggleOption({ timeOfDay: opt.id })}
+                  className={`clip-chamfer-sm flex items-center justify-center gap-1.5 border py-2 px-2 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'border-sky-400/60 bg-sky-500/18 text-sky-100'
+                      : 'border-white/8 bg-[#0b0e16]/90 text-slate-300 hover:border-white/25 hover:text-white'
+                  }`}
+                >
+                  {opt.icon}
+                  <span className="truncate">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* 1. Sandbox Rules */}
         <section>
           <div className="flex items-center justify-between gap-2">

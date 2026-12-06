@@ -927,6 +927,23 @@ export class GameEngine {
       this.listeners.onCloseOverlays();
     }
 
+    if (this.missionResult) {
+      this.audio.setBgmMood('silent');
+    } else if (!this.menuOpen) {
+      const activeEnemies = this.enemies.getAllTargets();
+      const hasBossPhase2 = activeEnemies.some(
+        (e) => e.spec.isBoss && (e.phase2 || e.hp <= e.maxHp * 0.5),
+      );
+      const hasLiveFoe = activeEnemies.some((e) => !e.spec.isDummy);
+      if (this.combat.chaosTimer > 0 || hasBossPhase2) {
+        this.audio.setBgmMood('intense');
+      } else if (this.mode === 'mission' || hasLiveFoe) {
+        this.audio.setBgmMood('mission');
+      } else {
+        this.audio.setBgmMood('hub');
+      }
+    }
+
     if (!this.menuOpen && !this.missionResult) {
       // Hitstop freeze frame (Black Flash 90ms impact!)
       if (this.combat.hitstopTimer > 0) {
@@ -1559,6 +1576,7 @@ export class GameEngine {
     window.removeEventListener('resize', this.handleResize);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.clearCurrentArea();
+    this.audio.dispose();
     this.player.dispose();
     this.vfx.dispose();
     this.domain.dispose();

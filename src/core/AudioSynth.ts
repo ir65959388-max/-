@@ -1,8 +1,14 @@
+export type BgmMood = 'silent' | 'hub' | 'mission' | 'intense';
+
 export class AudioSynth {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private bgmGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private volume = 0.55;
+  private bgmMood: BgmMood = 'silent';
+  private bgmStep = 0;
+  private bgmIntervalId: number | null = null;
 
   public setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1, v));
@@ -19,10 +25,16 @@ export class AudioSynth {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.volume;
       this.masterGain.connect(this.ctx.destination);
+      this.bgmGain = this.ctx.createGain();
+      this.bgmGain.gain.value = 0.24;
+      this.bgmGain.connect(this.masterGain);
       this.buildNoiseBuffer();
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
+    }
+    if (this.bgmMood !== 'silent' && this.bgmIntervalId === null) {
+      this.startBgmLoop();
     }
   }
 
@@ -201,5 +213,103 @@ export class AudioSynth {
   public playWarning(): void {
     this.playTone(480, 320, 0.22, 'sawtooth', 0.24);
     this.playTone(480, 320, 0.22, 'sawtooth', 0.2, 0.24);
+  }
+
+  public setBgmMood(mood: BgmMood): void {
+    if (this.bgmMood === mood) return;
+    this.bgmMood = mood;
+    this.stopBgmLoop();
+    if (mood !== 'silent') {
+      this.startBgmLoop();
+    }
+  }
+
+  private stopBgmLoop(): void {
+    if (this.bgmIntervalId !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.bgmIntervalId);
+      this.bgmIntervalId = null;
+    }
+  }
+
+  private startBgmLoop(): void {
+    this.stopBgmLoop();
+    if (typeof window === 'undefined' || !this.ctx || this.bgmMood === 'silent') return;
+    const stepMs = this.bgmMood === 'hub' ? 680 : this.bgmMood === 'mission' ? 420 : 280;
+    this.bgmIntervalId = window.setInterval(() => {
+      this.tickBgm();
+    }, stepMs);
+  }
+
+  private playBgmNote(
+    freq: number,
+    duration: number,
+    type: OscillatorType,
+    gainVal: number,
+    endFreq?: number,
+  ): void {
+    if (!this.ready() || !this.ctx || !this.bgmGain || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(24, endFreq), now + duration);
+    }
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(gainVal, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+    osc.connect(g);
+    g.connect(this.bgmGain);
+    osc.start(now);
+    osc.stop(now + duration + 0.03);
+  }
+
+  private tickBgm(): void {
+    if (!this.ready() || !this.ctx || this.ctx.state !== 'running') return;
+    const step = this.bgmStep++;
+    // D minor pentatonic frequencies: D3, F3, G3, A3, C4, D4, F4, A4
+    const hubScale = [293.66, 349.23, 392.0, 440.0, 523.25, 587.33];
+    const missionBass = [73.42, 73.42, 87.31, 65.41];
+    const intenseArp = [293.66, 349.23, 440.0, 523.25, 587.33, 440.0, 392.0, 349.23];
+
+    if (this.bgmMood === 'hub') {
+      if (step % 4 === 0) {
+        this.playBgmNote(146.83, 2.4, 'sine', 0.22); // warm D3 drone pad
+        this.playBgmNote(220.0, 2.2, 'triangle', 0.09); // fifth A3 harmonic
+      }
+      if (step % 2 === 0) {
+        const note = hubScale[(step * 3 + Math.floor(step / 4)) % hubScale.length];
+        this.playBgmNote(note, 0.85, 'triangle', 0.12);
+      }
+    } else if (this.bgmMood === 'mission') {
+      const bass = missionBass[Math.floor(step / 2) % missionBass.length];
+      if (step % 2 === 0) {
+        this.playBgmNote(bass, 0.55, 'triangle', 0.28, bass * 0.96);
+      }
+      if (step % 4 === 0) {
+        this.playBgmNote(98.0, 0.22, 'sine', 0.32, 42.0); // taiko pulse
+      }
+      if (step % 4 === 3) {
+        const chime = hubScale[(step + 2) % hubScale.length];
+        this.playBgmNote(chime, 0.45, 'sine', 0.08);
+      }
+    } else if (this.bgmMood === 'intense') {
+      const bass = missionBass[Math.floor(step / 2) % missionBass.length];
+      this.playBgmNote(bass, 0.24, 'sawtooth', 0.14);
+      if (step % 2 === 0) {
+        this.playBgmNote(110.0, 0.18, 'sine', 0.34, 40.0); // heavy taiko kick
+      }
+      const arp = intenseArp[step % intenseArp.length];
+      this.playBgmNote(arp, 0.26, 'triangle', 0.13);
+    }
+  }
+
+  public dispose(): void {
+    this.stopBgmLoop();
+    if (this.ctx) {
+      this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
   }
 }

@@ -779,6 +779,7 @@ export class SkillExecutor {
         ctx.onCutin('混沌・破壊顕現', '混沌喰い（カオス・イーター）', '#d4af37');
         const originPos = player.position.clone();
         vfx.spawnChaosEaterDragon(originPos);
+        player.triggerCameraZoomOut(6.2, 1.85);
         player.launchSkyward(10.5);
         player.flightActive = true;
         player.triggerCameraShake(0.65);

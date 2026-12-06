@@ -67,6 +67,9 @@ export class PlayerController {
   private fovBoostTimer = 0;
   private fovPunchDelta = 0;
   private fovPunchTimer = 0;
+  private camZoomOutTimer = 0;
+  private camZoomOutDuration = 0;
+  private camZoomOutExtra = 0;
   private currentCamPos = new THREE.Vector3(0, 5, 34);
 
   constructor(
@@ -154,6 +157,12 @@ export class PlayerController {
   public triggerFovPunch(deltaFov: number, duration = 0.24): void {
     this.fovPunchDelta = deltaFov;
     this.fovPunchTimer = Math.max(this.fovPunchTimer, duration);
+  }
+
+  public triggerCameraZoomOut(extraDist: number, duration = 1.4): void {
+    this.camZoomOutExtra = Math.max(this.camZoomOutExtra, extraDist);
+    this.camZoomOutDuration = Math.max(this.camZoomOutDuration, duration);
+    this.camZoomOutTimer = Math.max(this.camZoomOutTimer, duration);
   }
 
   public triggerAirSuspend(duration = 0.28): void {
@@ -533,9 +542,19 @@ export class PlayerController {
       this.fovPunchTimer = Math.max(0, this.fovPunchTimer - dt);
       if (this.fovPunchTimer <= 0) this.fovPunchDelta = 0;
     }
+    let zoomOutOffset = 0;
+    if (this.camZoomOutTimer > 0 && this.camZoomOutDuration > 0) {
+      this.camZoomOutTimer = Math.max(0, this.camZoomOutTimer - dt);
+      const ratio = this.camZoomOutTimer / this.camZoomOutDuration;
+      zoomOutOffset = Math.pow(ratio, 0.55) * this.camZoomOutExtra;
+      if (this.camZoomOutTimer <= 0) {
+        this.camZoomOutExtra = 0;
+        this.camZoomOutDuration = 0;
+      }
+    }
 
     const transformZoom = isTransforming ? Math.sin(this.chaosTransformProgress * Math.PI) * 1.4 : 0;
-    const baseCamDist = (this.flightActive ? 10.6 : 8.2) - transformZoom;
+    const baseCamDist = (this.flightActive ? 10.6 : 8.2) - transformZoom + zoomOutOffset;
     const camHeight = this.flightActive ? 3.2 : 2.75;
     _camTarget.set(this.position.x, this.position.y + 1.85, this.position.z);
 

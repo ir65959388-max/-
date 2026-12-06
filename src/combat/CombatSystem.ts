@@ -401,10 +401,10 @@ export class CombatSystem {
         sublabel: '反撃衝撃波 · 呪力 +28',
         color: '#f5d061',
       });
-      // Stagger nearby enemies with golden shockwave
+      // Stagger & break nearby enemies with golden shockwave
       for (const e of enemies.getAllTargets()) {
         if (!e.spec.isDummy && e.position.distanceTo(player.position) < 9.5) {
-          e.stunTimer = Math.max(e.stunTimer, 1.4);
+          enemies.triggerBreak(e, 2.4, vfx);
           const pRes = enemies.applyDamage(e, this.charSpec.baseAtk * 1.1, { breaksShell: true }, audio, vfx, callbacks.onCutin);
           this.metrics.recordDamageDealt(pRes.dealt);
         }
@@ -512,10 +512,15 @@ export class CombatSystem {
         vfx.spawnShockwave(player.position, '#f5d061', 0.8, 16, 0.45, true);
         player.triggerCameraShake(0.68);
         player.triggerFovPunch(7.5, 0.35);
+        player.triggerCameraZoomOut(3.8, 1.1);
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
         callbacks.onCombatEvent?.({ kind: 'chaos', label: '混沌解放', color: '#f5d061' });
         audio.playDomainExpand(false);
         audio.playGlassShatter();
         for (const e of enemies.getAllTargets()) {
+          if (shattered && e.spec.isBoss) {
+            enemies.triggerBreak(e, 2.8, vfx);
+          }
           if (e.position.distanceTo(player.position) <= 15) {
             const res = enemies.applyDamage(
               e,
@@ -1337,6 +1342,9 @@ export class CombatSystem {
         }
 
         audio.playHit(step === 2);
+        if (step === 2) {
+          this.hitstopTimer = Math.max(this.hitstopTimer, 0.036);
+        }
         callbacks.onFloatingDamage(
           e.position.clone().add(new THREE.Vector3(0, 1.8, 0)),
           res.dealt,
@@ -1733,6 +1741,8 @@ export class CombatSystem {
     player.launchSkyward(12.0);
     player.triggerCameraShake(0.85);
     player.triggerFovPunch(9.0, 0.4);
+    player.triggerCameraZoomOut(5.5, 1.4);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.055);
     vfx.spawnChaosTransformFinish(player.position);
     vfx.spawnShockwave(player.position, '#f5d061', 1.0, 22, 0.55, true);
     vfx.spawnSpatialCrack(player.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 3.2, '#f5d061');

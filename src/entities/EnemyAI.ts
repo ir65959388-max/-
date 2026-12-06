@@ -25,6 +25,8 @@ export interface EnemyInstance {
   phase2: boolean;
   hitFlashTimer: number;
   windupFlashTimer: number;
+  windupFlashColor: 'gold' | 'red';
+  breakTimer: number;
   lastAttack: string | null;
   telegraphWarning: string | null;
   telegraphTimer: number;
@@ -176,6 +178,8 @@ export class EnemyAIManager {
       phase2: false,
       hitFlashTimer: 0,
       windupFlashTimer: 0,
+      windupFlashColor: 'red',
+      breakTimer: 0,
       lastAttack: null,
       telegraphWarning: null,
       telegraphTimer: 0,
@@ -222,6 +226,27 @@ export class EnemyAIManager {
     return this.enemies.filter((e) => e.alive);
   }
 
+  public triggerBreak(
+    enemy: EnemyInstance,
+    duration = 2.6,
+    vfx?: VfxSystem,
+    audio?: AudioSynth,
+  ): void {
+    if (!enemy.alive || enemy.spec.isDummy) return;
+    enemy.breakTimer = Math.max(enemy.breakTimer, duration);
+    enemy.stunTimer = Math.max(enemy.stunTimer, duration);
+    enemy.telegraphTimer = 0;
+    enemy.telegraphWarning = null;
+    enemy.windupFlashTimer = 0;
+    if (vfx) {
+      vfx.spawnSpatialCrack(enemy.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 2.0, '#fbbf24');
+      vfx.spawnSparkBurst(enemy.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 18, '#fbbf24', '#ffffff', 12, 6.0, 0.45);
+    }
+    if (audio) {
+      audio.playGlassShatter();
+    }
+  }
+
   public applyDamage(
     enemy: EnemyInstance,
     rawDamage: number,
@@ -247,13 +272,18 @@ export class EnemyAIManager {
         enemy.shellIntact = false;
         brokeShell = true;
         if (enemy.rig.shellMesh) enemy.rig.shellMesh.visible = false;
+        enemy.breakTimer = Math.max(enemy.breakTimer, 2.6);
         enemy.stunTimer = Math.max(enemy.stunTimer, 2.8);
         vfx.spawnSpatialCrack(enemy.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 2.2, '#22c55e');
         audio.playGlassShatter();
-        onCutin('外殻粉砕', `${enemy.displayName} の硬質外殻を破壊！`, '#22c55e');
+        onCutin('外殻粉砕・BREAK', `${enemy.displayName} の硬質外殻を破壊！`, '#22c55e');
       } else if (!options.ignoreDefense) {
         dmg *= 0.45;
       }
+    }
+
+    if (enemy.breakTimer > 0) {
+      dmg *= 1.4;
     }
 
     // Positive Energy (RCT) instant exorcism on minor curses, heavy bonus on boss curses
@@ -362,6 +392,27 @@ export class EnemyAIManager {
         e.windupFlashTimer = Math.max(0, e.windupFlashTimer - dt);
       }
 
+      if (e.breakTimer > 0) {
+        e.breakTimer = Math.max(0, e.breakTimer - dt);
+      }
+
+      if (e.rig.hitFlashMats.length > 0 && e.hitFlashTimer <= 0) {
+        const pulse = e.windupFlashTimer > 0 ? 0.5 + 0.5 * Math.sin(elapsed * 26) : 0;
+        for (const m of e.rig.hitFlashMats) {
+          if (!m.userData.baseEmissive) {
+            m.userData.baseEmissive = m.emissive.clone();
+          }
+          const baseEm = m.userData.baseEmissive as THREE.Color;
+          if (e.windupFlashTimer > 0) {
+            m.emissive.set(e.windupFlashColor === 'gold' ? '#fbbf24' : '#ef4444');
+            m.emissiveIntensity = 0.8 + pulse * 1.15;
+          } else {
+            m.emissive.copy(baseEm);
+            m.emissiveIntensity = 0.42;
+          }
+        }
+      }
+
       if (e.airJuggleTimer > 0) {
         e.airJuggleTimer = Math.max(0, e.airJuggleTimer - dt);
       }
@@ -385,6 +436,7 @@ export class EnemyAIManager {
         } else {
           e.rig.bodyGroup.position.x = 0;
         }
+        e.rig.bodyGroup.rotation.x = e.breakTimer > 0 ? 0.28 : 0;
         e.velocity.x *= Math.exp(-6 * dt);
         e.velocity.z *= Math.exp(-6 * dt);
         const grav = e.airJuggleTimer > 0 ? 7.5 : 34;
@@ -396,6 +448,7 @@ export class EnemyAIManager {
         continue;
       } else {
         e.rig.bodyGroup.position.x = 0;
+        e.rig.bodyGroup.rotation.x = 0;
       }
 
       if (domainSystem.clash?.active) continue;
@@ -524,6 +577,7 @@ export class EnemyAIManager {
     const origin = e.position.clone().add(new THREE.Vector3(0, 1.5 * e.spec.scale, 0));
     const dir = targetPos.clone().add(new THREE.Vector3(0, 1.2, 0)).sub(origin).normalize();
     const baseAtk = e.spec.atk * (e.phase2 ? 1.28 : 1.0);
+    e.windupFlashColor = HEAVY_ULTIMATES.has(atk) ? 'gold' : 'red';
 
     const fireOrb = (
       speed: number,

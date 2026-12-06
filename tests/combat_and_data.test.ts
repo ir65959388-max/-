@@ -238,3 +238,24 @@ test('Irena Chaos Mode duration is 18s and extendChaosDuration caps bonus extens
   }
   assert.ok(Math.abs(combat.chaosTimer - 28) < 1e-6);
 });
+
+test('Irena maintenance drain scales with created objects and stops during Chaos Mode', () => {
+  const irena = getCharacterById('irena_oc');
+  const combat = new CombatSystem(irena, 'slaughter_demon', [], 1, 0);
+  assert.equal(combat.destructionMass, 4);
+  assert.equal(combat.getIrenaMaintenanceDrain(0), 0);
+
+  const drain4 = combat.getIrenaMaintenanceDrain(4);
+  const drain16 = combat.getIrenaMaintenanceDrain(16);
+  assert.ok(drain4 > 0);
+  // Non-linear scaling: 16 objects costs more than 4x the drain of 4 objects
+  assert.ok(drain16 > drain4 * 4);
+
+  // Chaos Mode removes maintenance drain
+  combat.chaosTimer = 10;
+  assert.equal(combat.getIrenaMaintenanceDrain(16), 0);
+
+  // Other characters have zero maintenance drain
+  const yujiCombat = new CombatSystem(getCharacterById('yuji'), 'slaughter_demon', [], 1, 0);
+  assert.equal(yujiCombat.getIrenaMaintenanceDrain(10), 0);
+});

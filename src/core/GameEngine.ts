@@ -1463,6 +1463,9 @@ export class GameEngine {
       createdObjectsCount: this.vfx.createdObjects.length,
       orbitObjectsCount: this.vfx.getOrbitObjects().length,
       plantedObjectsCount: this.vfx.getPlantedObjects().length,
+      destructionMass: this.combat.destructionMass,
+      destructionMaxMass: this.combat.destructionMaxMass,
+      irenaDrainPerSec: Number(this.combat.getIrenaMaintenanceDrain(this.vfx.createdObjects.length).toFixed(1)),
       irenaWeaponForm: this.player.irenaWeaponForm,
       chainCount: this.combat.chainCount,
       flightActive: this.player.flightActive,
@@ -1479,19 +1482,28 @@ export class GameEngine {
       overtimeState: this.combat.getOvertimeState(this.missionTimer),
       equippedToolName: this.combat.getEquippedToolName(),
       activeVows: this.combat.getVowStatuses(this.missionTimer),
-      skills: activeSkills.map((sk, idx) => ({
-        slot: sk.slot,
-        key: keys[idx],
-        name: sk.name,
-        ceCost: this.combat.sandbox.infiniteCe || this.combat.isLastStandActive() ? 0 : sk.ceCost,
-        cooldown: Number(cds[idx].toFixed(1)),
-        maxCooldown: sk.cooldown,
-        canCast:
-          this.combat.chaosTransformTimer <= 0 &&
-          this.combat.burnoutTimer <= 0 &&
-          cds[idx] <= 0 &&
-          this.combat.canSpendCe(sk.ceCost),
-      })),
+      skills: activeSkills.map((sk, idx) => {
+        const isFreeResonance =
+          save.selectedCharId === 'irena_oc' &&
+          this.combat.chaosTimer <= 0 &&
+          sk.id === 'destroy_resonance';
+        const hasMass = !isFreeResonance || this.combat.destructionMass >= 2;
+        const cdOk = isFreeResonance || cds[idx] <= 0;
+        return {
+          slot: sk.slot,
+          key: keys[idx],
+          name: sk.name,
+          ceCost: this.combat.sandbox.infiniteCe || this.combat.isLastStandActive() ? 0 : sk.ceCost,
+          cooldown: isFreeResonance ? 0 : Number(cds[idx].toFixed(1)),
+          maxCooldown: isFreeResonance ? 0 : sk.cooldown,
+          canCast:
+            this.combat.chaosTransformTimer <= 0 &&
+            this.combat.burnoutTimer <= 0 &&
+            cdOk &&
+            hasMass &&
+            this.combat.canSpendCe(sk.ceCost),
+        };
+      }),
       assist: (() => {
         if (!save.assistCharId || save.assistCharId === save.selectedCharId) return null;
         const assistChar = getCharacterById(save.assistCharId);

@@ -756,10 +756,24 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 <span className="text-sky-300 font-medium">右クリ · {activeWeaponInfo.art}</span>
                 <span className="opacity-35 text-slate-400" aria-hidden="true">·</span>
                 <span className="font-mono-num">
-                  <span className="font-semibold text-orange-400">破壊</span>{' '}
+                  <span className="font-semibold text-orange-400">創造</span>{' '}
                   <strong className="font-bold text-white">{hud.createdObjectsCount}</strong>
                   <span className="text-slate-400">/24</span>
+                  {hud.irenaDrainPerSec > 0 && (
+                    <span className="ml-1 text-[10px] text-rose-300">(-{hud.irenaDrainPerSec}/s)</span>
+                  )}
                 </span>
+                <span className="opacity-35 text-slate-400" aria-hidden="true">·</span>
+                <span className="font-mono-num">
+                  <span className="font-semibold text-amber-300">質量</span>{' '}
+                  <strong className="font-bold text-white">{hud.destructionMass}</strong>
+                  <span className="text-slate-400">/{hud.destructionMaxMass}</span>
+                </span>
+                {hud.createdObjectsCount > 0 && (
+                  <span className="border border-sky-400/45 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                    T 回収
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -774,7 +788,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     ? Math.min(100, Math.round((sk.cooldown / sk.maxCooldown) * 100))
                     : 100
                   : 0;
-              const barColor = hud.chaosActive ? '#f5d061' : '#38bdf8';
+              const isFreeResonance = hud.charId === 'irena_oc' && !hud.chaosActive && sk.key === 'R';
+              const barColor = hud.chaosActive ? '#f5d061' : isFreeResonance ? '#f87171' : '#38bdf8';
               return (
                 <div
                   key={sk.slot}
@@ -807,6 +822,10 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     <span className="font-mono-num">
                       {sk.cooldown > 0 ? (
                         <span className="font-bold text-amber-300">{sk.cooldown}s</span>
+                      ) : isFreeResonance ? (
+                        <span className={hud.destructionMass >= 2 ? 'text-amber-300' : 'text-rose-400'}>
+                          質2·CT0
+                        </span>
                       ) : sk.ceCost > 0 ? (
                         <span className="text-sky-300">CE {sk.ceCost}</span>
                       ) : (
@@ -823,7 +842,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
             {/* C: Manual Destroy / Simple Domain */}
             {(() => {
-              const cReady = hud.destroyParryCooldown <= 0;
+              const isIrenaParry = hud.charId === 'irena_oc';
+              const hasMass = !isIrenaParry || hud.chaosActive || hud.destructionMass >= 1;
+              const cReady = hud.destroyParryCooldown <= 0 && hasMass;
               const cActive = hud.destroyParryActive || hud.simpleDomainActive;
               return (
                 <div
@@ -848,12 +869,16 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     </span>
                     {hud.destroyParryCooldown > 0 ? (
                       <span className="font-mono-num font-bold text-amber-300">{hud.destroyParryCooldown}s</span>
+                    ) : isIrenaParry && !hud.chaosActive ? (
+                      <span className={`font-mono-num ${hasMass ? 'text-amber-300' : 'text-rose-400'}`}>
+                        質1·CT0
+                      </span>
                     ) : (
                       <Shield className="h-3 w-3 text-red-300" />
                     )}
                   </div>
                   <div className="relative z-10 mt-0.5 font-serif-jp text-xs font-bold text-slate-100 whitespace-nowrap">
-                    {hud.charId === 'irena_oc' ? '破壊パリィ' : '簡易領域'}
+                    {isIrenaParry ? '破壊パリィ' : '簡易領域'}
                   </div>
                 </div>
               );

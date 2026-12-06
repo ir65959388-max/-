@@ -64,6 +64,8 @@ export class CombatSystem {
 
   public destroyParryActiveTimer = 0;
   public destroyParryCooldown = 0;
+  public destructionMass = 4;
+  public readonly destructionMaxMass = 12;
   public rctActive = false;
 
   public chainCount = 0;
@@ -164,6 +166,7 @@ export class CombatSystem {
       this.chaosTransformPulseTimer = 0;
       this.vowRevealActive = false;
       this.damageInvulnTimer = 0;
+      this.destructionMass = 4;
       this.chainCount = 0;
       this.skillCooldowns = [0, 0, 0];
       this.clampCooldowns();
@@ -172,6 +175,18 @@ export class CombatSystem {
       this.hp = Math.min(this.hp, this.maxHp);
       this.ce = Math.min(this.ce, this.maxCe);
     }
+  }
+
+  public getIrenaMaintenanceDrain(createdCount: number): number {
+    if (
+      this.charSpec.id !== 'irena_oc' ||
+      this.chaosTimer > 0 ||
+      this.sandbox.infiniteCe ||
+      createdCount <= 0
+    ) {
+      return 0;
+    }
+    return createdCount * 0.55 + createdCount * createdCount * 0.035;
   }
 
   public extendChaosDuration(seconds: number): number {
@@ -630,6 +645,10 @@ export class CombatSystem {
     if ((isHub || this.sandbox.godMode) && this.hp < this.maxHp) {
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.15 * dt);
     }
+    const irenaDrain = this.getIrenaMaintenanceDrain(vfx.createdObjects.length);
+    if (irenaDrain > 0) {
+      this.ce = Math.max(0, this.ce - irenaDrain * dt);
+    }
 
     // Domain Clash rapid input (X / Space / Left Click)
     if (domain.clash?.active) {
@@ -646,8 +665,39 @@ export class CombatSystem {
       return;
     }
 
-    // 0. Irena Anytime Action-Cancel, 3D Blink Afterimage + Orbit Follow-up, Weapon Form Switch & Dive Impact
+    // 0. Irena Anytime Action-Cancel, Recall (T), 3D Blink Afterimage + Orbit Follow-up, Weapon Form Switch & Dive Impact
     if (this.charSpec.id === 'irena_oc') {
+      if (input.wasPressed('KeyT') && vfx.createdObjects.length > 0) {
+        const recallDest = player.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+        const recalled = vfx.consumeAllCreatedObjects(player.position);
+        const prevMass = this.destructionMass;
+        this.destructionMass = Math.min(this.destructionMaxMass, this.destructionMass + recalled.length);
+        const gained = this.destructionMass - prevMass;
+        for (let idx = 0; idx < recalled.length; idx++) {
+          if (idx < 10) {
+            vfx.spawnChainResonanceArc(recalled[idx].position, recallDest, '#38bdf8');
+          }
+        }
+        vfx.spawnShockwave(player.position.clone().add(new THREE.Vector3(0, 1.0, 0)), '#38bdf8', 0.4, 3.6, 0.28, true);
+        audio.playSkillCast(1.35);
+        callbacks.onFloatingDamage(
+          player.position.clone().add(new THREE.Vector3(0, 2.3, 0)),
+          0,
+          '#38bdf8',
+          gained > 0 ? `回収 · 質量+${gained}` : '回収 · 質量MAX',
+          true,
+        );
+        // Recall return-slash damages enemies near player
+        const recallDmg = this.charSpec.baseAtk * 0.28 * Math.min(5, recalled.length) * this.getDamageMultiplier(missionTime, false);
+        for (const e of enemies.getAllTargets()) {
+          if (e.position.distanceTo(player.position) <= 8.5 + e.spec.scale) {
+            const rRes = enemies.applyDamage(e, recallDmg, { ignoreDefense: true }, audio, vfx, callbacks.onCutin);
+            this.metrics.recordDamageDealt(rRes.dealt);
+            this.registerHitChain();
+            callbacks.onFloatingDamage(e.position.clone().add(new THREE.Vector3(0, 1.9, 0)), rRes.dealt, '#7dd3fc', '回収斬');
+          }
+        }
+      }
       // Weapon Form Switch (Z key or Mouse Wheel) — instantly cancels melee & weapon art recovery!
       const wheelDir = input.consumeWheelDirection();
       const switchKey = input.wasPressed('KeyZ');
@@ -739,15 +789,19 @@ export class CombatSystem {
       }
     }
 
-    // 3. C key: Irena Manual Destroy Parry (instantly cancels attack recovery!) OR Simple Domain for others
+    // 3. C key: Irena Manual Destroy Parry (no CT, consumes 1 destructionMass outside Chaos!) OR Simple Domain for others
     if (this.charSpec.manualDestroyParry) {
       domain.simpleDomainActive = false;
-      if (input.wasPressed('KeyC') && this.destroyParryCooldown <= 0) {
+      const canMassParry = this.chaosTimer > 0 || this.destructionMass >= 1;
+      if (input.wasPressed('KeyC') && canMassParry) {
+        if (this.chaosTimer <= 0) {
+          this.destructionMass = Math.max(0, this.destructionMass - 1);
+        }
         this.meleeCooldown = 0;
         this.weaponArtCooldown = 0;
         player.diveAttackActive = false;
         this.destroyParryActiveTimer = 0.48;
-        this.destroyParryCooldown = 0.65;
+        this.destroyParryCooldown = 0;
         vfx.spawnSpatialCrack(player.position.clone().add(new THREE.Vector3(0, 1.35, 0)), 1.5, '#f5d061');
         audio.playGlassShatter();
         let shatteredAny = false;
@@ -775,6 +829,7 @@ export class CombatSystem {
         if (shatteredAny) {
           this.metrics.recordDestroyParry();
           player.triggerFovPunch(-4.0, 0.22);
+          this.triggerCreationResonance(player.position, missionTime, enemies, vfx, audio, callbacks);
           callbacks.onCombatEvent?.({
             kind: 'parry',
             label: '弾・術式破壊',
@@ -817,16 +872,29 @@ export class CombatSystem {
     for (let i = 0; i < 3; i++) {
       if (skillTriggers[i] && activeSkills[i]) {
         const sk = activeSkills[i];
+        const isMassResonance =
+          this.charSpec.id === 'irena_oc' &&
+          this.chaosTimer <= 0 &&
+          sk.id === 'destroy_resonance';
+        const cdOk = isMassResonance || this.skillCooldowns[i] <= 0;
+        const massOk = !isMassResonance || this.destructionMass >= 2;
         const canCast =
           this.burnoutTimer <= 0 &&
-          this.skillCooldowns[i] <= 0 &&
+          cdOk &&
+          massOk &&
           this.canSpendCe(sk.ceCost);
         if (canCast) {
           this.meleeCooldown = 0;
           this.weaponArtCooldown = 0;
           player.diveAttackActive = false;
           this.spendCe(sk.ceCost);
-          this.skillCooldowns[i] = sk.cooldown;
+          if (isMassResonance) {
+            this.destructionMass = Math.max(0, this.destructionMass - 2);
+            this.skillCooldowns[i] = 0;
+            this.triggerCreationResonance(player.position, missionTime, enemies, vfx, audio, callbacks);
+          } else {
+            this.skillCooldowns[i] = sk.cooldown;
+          }
           this.domainGauge = Math.min(100, this.domainGauge + 8);
           this.skillExecutor.execute(sk, {
             charSpec: this.charSpec,
@@ -837,7 +905,7 @@ export class CombatSystem {
             domain,
             audio,
             lockedEnemy,
-            damageMultiplier: this.getDamageMultiplier(missionTime, false),
+            damageMultiplier: this.getDamageMultiplier(missionTime, false) * (isMassResonance ? 1.25 : 1.0),
             ignoreDefense: Boolean(this.toolSpec.effects.ignoreDefense) || (this.charSpec.id === 'toji' && this.awakeningTimer > 0),
             stripBarrier: Boolean(this.toolSpec.effects.stripBarrier),
             delayDomainPct: this.toolSpec.effects.delayEnemyDomain ?? 0,
@@ -907,6 +975,7 @@ export class CombatSystem {
     player.setIrenaWeaponForm(form);
     this.meleeCooldown = 0;
     this.weaponArtCooldown = 0;
+    player.swingAnimTimer = 0;
     const color = this.chaosTimer > 0 ? '#f8fafc' : '#f5d061';
     vfx.spawnWeaponMorphVfx(player.position, color);
     audio.playUiClick();
@@ -1226,7 +1295,7 @@ export class CombatSystem {
     const isIrena = this.charSpec.id === 'irena_oc';
     const form = player.irenaWeaponForm;
     if (isIrena) {
-      this.meleeCooldown = form === 'sword' ? 0.22 : form === 'spear' ? 0.25 : 0.34;
+      this.meleeCooldown = form === 'sword' ? 0.20 : form === 'spear' ? 0.25 : 0.34;
       player.triggerSwing(step, form);
     } else {
       this.meleeCooldown = this.charSpec.id === 'yuji' ? 0.28 : 0.34;
@@ -1243,9 +1312,15 @@ export class CombatSystem {
     player.yaw = attackYaw;
 
     const lungeBonus = this.toolSpec.effects.lungeBonus ?? 0;
-    const irenaLunge = form === 'spear' ? 11.5 : form === 'sword' ? 9.5 : 6.8;
+    const irenaLunge = form === 'spear' ? 12.5 : form === 'sword' ? 9.5 : 6.8;
     const baseLunge = (isIrena ? irenaLunge : this.charSpec.id === 'yuji' ? 11 : 7.5) + lungeBonus;
     player.velocity.addScaledVector(forward, baseLunge);
+    if (isIrena && form === 'spear' && lockedEnemy && !player.grounded) {
+      const dy = lockedEnemy.position.y - player.position.y;
+      if (Math.abs(dy) > 0.6) {
+        player.velocity.y += THREE.MathUtils.clamp(dy * 2.2, -6, 8);
+      }
+    }
 
     const rangeMult = (this.toolSpec.effects.meleeRangeMult ?? 1.0) * (this.chaosTimer > 0 ? 1.32 : 1.0);
     const formReachMult = isIrena ? (form === 'spear' ? 1.42 : form === 'hammer' ? 1.15 : 1.08) : 1.0;
@@ -1337,8 +1412,13 @@ export class CombatSystem {
           player.triggerAirSuspend(0.3);
           enemies.suspendAirborneEnemy(e, 0.42);
         }
+        if (isIrena && form === 'sword' && step >= 1 && vfx.getOrbitObjects().length < 8) {
+          vfx.spawnCreatedSword(player.position.clone().add(new THREE.Vector3(0, 1.4, 0)), player.yaw, 'orbit');
+        }
         if (isIrena && form === 'hammer' && step === 2) {
           enemies.launchEnemy(e, 14.0, 0.5);
+          enemies.triggerBreak(e, 1.6, vfx);
+          this.triggerCreationResonance(player.position, missionTime, enemies, vfx, audio, callbacks);
         }
 
         audio.playHit(step === 2);
@@ -1773,6 +1853,62 @@ export class CombatSystem {
           true,
         );
       }
+    }
+  }
+
+  private triggerCreationResonance(
+    center: THREE.Vector3,
+    missionTime: number,
+    enemies: EnemyAIManager,
+    vfx: VfxSystem,
+    audio: AudioSynth,
+    callbacks: CombatCallbacks,
+  ): void {
+    const planted = vfx.getPlantedObjects();
+    if (planted.length === 0) return;
+
+    const mult = this.getDamageMultiplier(missionTime, false);
+    let prevPos: THREE.Vector3 | null = null;
+    let resCount = 0;
+
+    for (const obj of planted) {
+      if (obj.position.distanceTo(center) <= 16) {
+        resCount++;
+        vfx.spawnChainResonanceArc(prevPos ?? center, obj.position, '#fde047');
+        vfx.spawnShockwave(obj.position, '#f5d061', 0.45, 5.8, 0.36, true);
+        prevPos = obj.position;
+
+        for (const e of enemies.getAllTargets()) {
+          if (e.position.distanceTo(obj.position) <= 6.2 + e.spec.scale) {
+            const r = enemies.applyDamage(
+              e,
+              this.charSpec.baseAtk * 0.72 * mult,
+              { ignoreDefense: true, breaksShell: true },
+              audio,
+              vfx,
+              callbacks.onCutin,
+            );
+            this.metrics.recordDamageDealt(r.dealt);
+            this.registerHitChain();
+            callbacks.onFloatingDamage(
+              e.position.clone().add(new THREE.Vector3(0, 2.0, 0)),
+              r.dealt,
+              '#fde047',
+              '創壊共鳴',
+            );
+          }
+        }
+      }
+    }
+
+    if (resCount >= 2) {
+      callbacks.onFloatingDamage(
+        center.clone().add(new THREE.Vector3(0, 2.6, 0)),
+        0,
+        '#fde047',
+        `連鎖共鳴 ×${resCount}`,
+        true,
+      );
     }
   }
 }

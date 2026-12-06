@@ -395,6 +395,9 @@ export interface HudSnapshot {
   createdObjectsCount: number;
   orbitObjectsCount: number;
   plantedObjectsCount: number;
+  destructionMass: number;
+  destructionMaxMass: number;
+  irenaDrainPerSec: number;
   irenaWeaponForm: IrenaWeaponForm;
   chainCount: number;
   flightActive: boolean;

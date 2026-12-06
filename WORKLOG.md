@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 14:41 | 作業者: Antigravity
+- **作業内容**: いれーな「創壊ループ」深掘りを実装（①創造物維持コスト：場の創造物数に応じた非線形CE消費 `getIrenaMaintenanceDrain` / ②`T`キー回収：創造物を回収し破壊質量 `0..12` へ変換・CE非回復・戻り斬り / ③破壊の縛り：`C`破壊パリィ(質量1消費)・`R`事象破砕(質量2消費・威力1.25倍)をクールタイム0で発動可能に / ④連鎖共鳴＆武器3形態差別化：剣=最速0.20s＆追従剣補充、大槌=3段目ブレイク＆金色稲妻連鎖共鳴、槍=空中垂直追尾急接近、切替時硬直即キャンセル）
+- **変更ファイル**: `src/data/types.ts`, `src/combat/CombatSystem.ts`, `src/core/GameEngine.ts`, `src/ui/HudOverlay.tsx`, `tests/combat_and_data.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（47/47件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 14:23 | 作業者: Antigravity
 - **作業内容**: Sランク体感強化3本柱（1. プロシージャルBGM / 2. ボス戦の読み合い＆ブレイク / 3. 大技カメラ自動引き＆ヒットストップ）を実装（`AudioSynth.ts` に拠点・任務・高揚の3段階Web Audio BGMを追加し `GameEngine.ts` で動的遷移・破棄 / `EnemyAI.ts`・`CombatSystem.ts` で金=Cパリィ可・赤=回避推奨の点滅予兆フラッシュとパリィ・外殻破壊・敵領域粉砕時の2.4〜2.8sブレイク状態(前傾姿勢・被ダメ1.4倍)を実装 / `PlayerController.ts`・`SkillExecutor.ts`・`CombatSystem.ts` で混沌喰い・終焉ノ翼・混沌変身のカメラ自動引き＆3段目/大技ヒットストップを追加）
 - **変更ファイル**: `src/core/AudioSynth.ts`, `src/core/GameEngine.ts`, `src/entities/PlayerController.ts`, `src/entities/EnemyAI.ts`, `src/combat/CombatSystem.ts`, `src/combat/SkillExecutor.ts`, `WORKLOG.md`

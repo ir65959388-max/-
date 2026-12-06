@@ -449,8 +449,8 @@
     "chaosMode": {
       "id": "chaos_awakening",
       "name": "混沌（カオス）",
-      "description": "約3秒間の顕現変身を経て敵領域を粉砕。45秒間、片翼純白・片翼漆黒のアシンメトリー翼へ変化し全術式が混沌仕様へ書き換わる。",
-      "duration": 45,
+      "description": "約1.5秒間の顕現変身を経て敵領域を粉砕。18秒間（攻撃命中で最大+10秒延長）、片翼純白・片翼漆黒のアシンメトリー翼へ変化し全術式と通常攻撃が混沌仕様へ書き換わり、終了時に『終焉ノ翼』を発動する。",
+      "duration": 18,
       "shattersEnemyDomainOnStart": true,
       "asymmetryWings": true,
       "skills": [

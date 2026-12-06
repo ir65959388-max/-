@@ -1471,11 +1471,14 @@ export class GameEngine {
         };
         return assistState;
       })(),
-      ultimateName,
+      ultimateName:
+        this.combat.chaosTimer > 0 && this.combat.chaosTransformTimer <= 0
+          ? '終焉ノ翼'
+          : ultimateName,
       ultimateReady:
         this.combat.chaosTransformTimer <= 0 &&
-        this.combat.domainGauge >= 100 &&
-        this.combat.burnoutTimer <= 0,
+        this.combat.burnoutTimer <= 0 &&
+        (this.combat.chaosTimer > 0 || this.combat.domainGauge >= 100),
       boss: boss
         ? {
             name: boss.displayName,

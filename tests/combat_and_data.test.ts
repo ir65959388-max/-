@@ -220,3 +220,21 @@ test('Assist metadata covers all 6 characters and sorcerer trial bosses select v
     assert.notEqual(picked, 'gojo_hollow_purple');
   }
 });
+
+test('Irena Chaos Mode duration is 18s and extendChaosDuration caps bonus extension at +10s', () => {
+  const irena = getCharacterById('irena_oc');
+  assert.equal(irena.chaosMode?.duration, 18);
+
+  const combat = new CombatSystem(irena, 'slaughter_demon', [], 1, 0);
+  assert.equal(combat.extendChaosDuration(0.4), 0);
+
+  combat.chaosTimer = 18;
+  assert.equal(combat.extendChaosDuration(0.4), 0.4);
+  assert.equal(combat.chaosTimer, 18.4);
+
+  // Extending beyond the +10s cap stops at +10s total
+  for (let i = 0; i < 40; i++) {
+    combat.extendChaosDuration(0.4);
+  }
+  assert.ok(Math.abs(combat.chaosTimer - 28) < 1e-6);
+});

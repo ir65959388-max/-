@@ -53,7 +53,8 @@ export class CombatSystem {
   public awakeningTimer = 0;
   public chaosTimer = 0;
   public chaosTransformTimer = 0;
-  public readonly chaosTransformDuration = 3.2;
+  public readonly chaosTransformDuration = 1.5;
+  private chaosBonusExtended = 0;
   private chaosTransformPulseTimer = 0;
   private chaosFeatherTrailTimer = 0;
   public hitstopTimer = 0;
@@ -159,6 +160,7 @@ export class CombatSystem {
       this.awakeningTimer = 0;
       this.chaosTimer = 0;
       this.chaosTransformTimer = 0;
+      this.chaosBonusExtended = 0;
       this.chaosTransformPulseTimer = 0;
       this.vowRevealActive = false;
       this.damageInvulnTimer = 0;
@@ -170,6 +172,16 @@ export class CombatSystem {
       this.hp = Math.min(this.hp, this.maxHp);
       this.ce = Math.min(this.ce, this.maxCe);
     }
+  }
+
+  public extendChaosDuration(seconds: number): number {
+    if (this.chaosTimer <= 0 || this.sandbox.infiniteChaos || seconds <= 0) return 0;
+    const remainingCap = Math.max(0, 10 - this.chaosBonusExtended);
+    const add = Math.min(seconds, remainingCap);
+    if (add <= 0) return 0;
+    this.chaosTimer += add;
+    this.chaosBonusExtended += add;
+    return add;
   }
 
   public getMissionTimeLimit(): number | null {
@@ -487,15 +499,17 @@ export class CombatSystem {
         player.triggerCameraShake(0.06 + progress * 0.2);
       }
       if (this.chaosTransformTimer <= 0 && this.charSpec.chaosMode) {
-        // Transformation complete -> unleash full 45s Chaos Mode!
+        // Transformation complete -> unleash Chaos Mode!
         player.chaosTransformProgress = 0;
         this.chaosTimer = this.charSpec.chaosMode.duration;
+        this.chaosBonusExtended = 0;
         player.chaosVisualActive = true;
         const shattered = domain.shatterEnemyDomain(player.position, audio, vfx);
         if (shattered) {
           this.metrics.recordDomainShattered();
         }
         vfx.spawnChaosTransformFinish(player.position);
+        vfx.spawnShockwave(player.position, '#f5d061', 0.8, 16, 0.45, true);
         player.triggerCameraShake(0.68);
         player.triggerFovPunch(7.5, 0.35);
         callbacks.onCombatEvent?.({ kind: 'chaos', label: '混沌解放', color: '#f5d061' });
@@ -512,6 +526,7 @@ export class CombatSystem {
               callbacks.onCutin,
             );
             this.metrics.recordDamageDealt(res.dealt);
+            enemies.launchEnemy(e, 11.5, 0.45);
             callbacks.onFloatingDamage(
               e.position.clone().add(new THREE.Vector3(0, 2.2, 0)),
               res.dealt,
@@ -533,12 +548,16 @@ export class CombatSystem {
       } else {
         this.chaosTimer = Math.max(0, this.chaosTimer - dt);
       }
-      player.chaosVisualActive = this.chaosTimer > 0;
-      player.chaosTransformProgress = 0;
-      this.chaosFeatherTrailTimer -= dt;
-      if (this.chaosFeatherTrailTimer <= 0) {
-        this.chaosFeatherTrailTimer = 0.16;
-        vfx.spawnChaosFeatherTrail(player.position, player.yaw);
+      if (this.chaosTimer <= 0) {
+        this.triggerChaosFinale(missionTime, player, enemies, vfx, audio, callbacks);
+      } else {
+        player.chaosVisualActive = true;
+        player.chaosTransformProgress = 0;
+        this.chaosFeatherTrailTimer -= dt;
+        if (this.chaosFeatherTrailTimer <= 0) {
+          this.chaosFeatherTrailTimer = 0.16;
+          vfx.spawnChaosFeatherTrail(player.position, player.yaw);
+        }
       }
     } else {
       player.chaosVisualActive = false;
@@ -841,6 +860,9 @@ export class CombatSystem {
                 opts.label,
               );
               this.domainGauge = Math.min(100, this.domainGauge + 5);
+              if (this.chaosTimer > 0) {
+                this.extendChaosDuration(0.4);
+              }
               if (this.charSpec.id === 'yuji' && this.awakeningTimer > 0) {
                 this.triggerBlackFlash(e, missionTime, player, enemies, vfx, audio, callbacks);
               }
@@ -851,12 +873,19 @@ export class CombatSystem {
       }
     }
 
-    // 7. Ultimate / Domain Expansion / Chaos Mode (X key at 100% gauge)
-    if (input.wasPressed('KeyX') && this.domainGauge >= 100 && this.burnoutTimer <= 0) {
-      this.meleeCooldown = 0;
-      this.weaponArtCooldown = 0;
-      player.diveAttackActive = false;
-      this.activateUltimate(player, domain, vfx, audio, callbacks);
+    // 7. Ultimate / Domain Expansion / Chaos Mode (X key)
+    if (input.wasPressed('KeyX') && this.burnoutTimer <= 0) {
+      if (this.chaosTimer > 0 && this.chaosTransformTimer <= 0) {
+        this.meleeCooldown = 0;
+        this.weaponArtCooldown = 0;
+        player.diveAttackActive = false;
+        this.triggerChaosFinale(missionTime, player, enemies, vfx, audio, callbacks);
+      } else if (this.domainGauge >= 100) {
+        this.meleeCooldown = 0;
+        this.weaponArtCooldown = 0;
+        player.diveAttackActive = false;
+        this.activateUltimate(player, domain, vfx, audio, callbacks);
+      }
     }
 
     // 8. Resolve Projectiles & Hazards collisions
@@ -1213,22 +1242,29 @@ export class CombatSystem {
     const baseLunge = (isIrena ? irenaLunge : this.charSpec.id === 'yuji' ? 11 : 7.5) + lungeBonus;
     player.velocity.addScaledVector(forward, baseLunge);
 
-    const rangeMult = this.toolSpec.effects.meleeRangeMult ?? 1.0;
+    const rangeMult = (this.toolSpec.effects.meleeRangeMult ?? 1.0) * (this.chaosTimer > 0 ? 1.32 : 1.0);
     const formReachMult = isIrena ? (form === 'spear' ? 1.42 : form === 'hammer' ? 1.15 : 1.08) : 1.0;
     const reach = (3.8 + step * 0.55) * rangeMult * formReachMult;
     const hitCenter = player.position.clone().addScaledVector(forward, reach * 0.58);
 
     const weaponLabel = isIrena
-      ? form === 'sword'
-        ? '創壊・剣'
-        : form === 'hammer'
-          ? '創壊・大槌'
-          : '創壊・槍'
+      ? this.chaosTimer > 0
+        ? '混沌乱舞'
+        : form === 'sword'
+          ? '創壊・剣'
+          : form === 'hammer'
+            ? '創壊・大槌'
+            : '創壊・槍'
       : undefined;
 
     const vfxColor = this.chaosTimer > 0 ? '#f5d061' : this.charSpec.accentColor;
     if (isIrena) {
-      if (form === 'sword') {
+      if (this.chaosTimer > 0) {
+        const tilt = step === 0 ? -0.36 : step === 1 ? 0.38 : -0.14;
+        vfx.spawnSlashArc(player.position, attackYaw, '#f8fafc', (2.6 + step * 0.4) * rangeMult, 1.05, tilt);
+        vfx.spawnSlashArc(player.position, attackYaw, '#f5d061', (2.85 + step * 0.4) * rangeMult, 1.0, -tilt);
+        this.fireChaosDanceFeathers(missionTime, player, enemies, vfx, lockedEnemy);
+      } else if (form === 'sword') {
         const tilt = step === 0 ? -0.34 : step === 1 ? 0.38 : -0.14;
         vfx.spawnSlashArc(player.position, attackYaw, vfxColor, (2.35 + step * 0.35) * rangeMult, 0.95, tilt);
         if (step === 2) {
@@ -1312,8 +1348,9 @@ export class CombatSystem {
         if (this.maxCe > 0) this.ce = Math.min(this.maxCe, this.ce + 11);
         this.domainGauge = Math.min(100, this.domainGauge + 6.5);
 
-        // Chaos Mode delayed spatial shatter follow-up on every normal attack!
+        // Chaos Mode delayed spatial shatter follow-up & duration extension on hit!
         if (this.chaosTimer > 0) {
+          this.extendChaosDuration(0.4);
           const targetRef = e;
           const followDmg = dmg * 0.45;
           window.setTimeout(() => {
@@ -1503,6 +1540,9 @@ export class CombatSystem {
             );
             this.metrics.recordDamageDealt(res.dealt);
             this.registerHitChain();
+            if (this.chaosTimer > 0) {
+              this.extendChaosDuration(0.2);
+            }
             callbacks.onFloatingDamage(eCenter.add(new THREE.Vector3(0, 0.7, 0)), res.dealt, p.color, p.label);
             audio.playHit(false);
             if (!p.piercing) {
@@ -1614,5 +1654,115 @@ export class CombatSystem {
 
     // Silence unused warning
     void missionTime;
+  }
+
+  private fireChaosDanceFeathers(
+    missionTime: number,
+    player: PlayerController,
+    enemies: EnemyAIManager,
+    vfx: VfxSystem,
+    lockedEnemy: EnemyInstance | null,
+  ): void {
+    let target = lockedEnemy && lockedEnemy.alive ? lockedEnemy : null;
+    if (!target) {
+      let bestDist = 32;
+      for (const e of enemies.getAllTargets()) {
+        const d = e.position.distanceTo(player.position);
+        if (d < bestDist) {
+          bestDist = d;
+          target = e;
+        }
+      }
+    }
+
+    const aimDir = target
+      ? target.position.clone().add(new THREE.Vector3(0, 1.3, 0)).sub(player.position.clone().add(new THREE.Vector3(0, 1.5, 0))).normalize()
+      : player.getCameraAimDirection();
+    const right = new THREE.Vector3(-aimDir.z, 0, aimDir.x);
+    if (right.lengthSq() < 0.01) right.set(1, 0, 0);
+    right.normalize();
+
+    const dmg = this.charSpec.baseAtk * 0.42 * this.getDamageMultiplier(missionTime, false);
+    const targetRef = target;
+    for (let idx = 0; idx < 2; idx++) {
+      const side = idx === 0 ? -1 : 1;
+      const startPos = player.position
+        .clone()
+        .add(new THREE.Vector3(0, 1.55, 0))
+        .addScaledVector(right, side * 0.9);
+      const spreadDir = aimDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), side * 0.14);
+      const feather = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 1.05, 4),
+        new THREE.MeshBasicMaterial({ color: idx === 0 ? '#f8fafc' : '#f5d061' }),
+      );
+      feather.rotation.x = Math.PI / 2;
+      feather.position.copy(startPos);
+
+      vfx.spawnProjectile({
+        owner: 'player',
+        kind: 'chaos_feather',
+        mesh: feather,
+        position: startPos,
+        velocity: spreadDir.multiplyScalar(42),
+        radius: 1.1,
+        damage: dmg,
+        life: 0.85,
+        homingTargetPos: targetRef
+          ? () => (targetRef.alive ? targetRef.position.clone().add(new THREE.Vector3(0, 1.3, 0)) : null)
+          : undefined,
+        color: idx === 0 ? '#f8fafc' : '#fde047',
+        trailColor: idx === 0 ? '#ffffff' : '#f5d061',
+        label: '混沌羽刃',
+      });
+    }
+  }
+
+  private triggerChaosFinale(
+    missionTime: number,
+    player: PlayerController,
+    enemies: EnemyAIManager,
+    vfx: VfxSystem,
+    audio: AudioSynth,
+    callbacks: CombatCallbacks,
+  ): void {
+    this.chaosTimer = 0;
+    this.chaosBonusExtended = 0;
+    player.chaosVisualActive = false;
+    player.chaosTransformProgress = 0;
+
+    player.launchSkyward(12.0);
+    player.triggerCameraShake(0.85);
+    player.triggerFovPunch(9.0, 0.4);
+    vfx.spawnChaosTransformFinish(player.position);
+    vfx.spawnShockwave(player.position, '#f5d061', 1.0, 22, 0.55, true);
+    vfx.spawnSpatialCrack(player.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 3.2, '#f5d061');
+    audio.playDomainExpand(false);
+    audio.playGlassShatter();
+    callbacks.onCombatEvent?.({ kind: 'chaos', label: '終焉ノ翼', color: '#f5d061' });
+    callbacks.onCutin('創壊極限・終焉', '終焉ノ翼（カオス・フィナーレ）', '#f5d061');
+
+    const finaleDmg = this.charSpec.baseAtk * 5.2 * this.getDamageMultiplier(missionTime, false);
+    for (const e of enemies.getAllTargets()) {
+      if (e.position.distanceTo(player.position) <= 20 + e.spec.scale) {
+        const res = enemies.applyDamage(
+          e,
+          finaleDmg,
+          { breaksShell: true, ignoreDefense: true, stunDuration: 2.0 },
+          audio,
+          vfx,
+          callbacks.onCutin,
+        );
+        this.metrics.recordDamageDealt(res.dealt);
+        this.registerHitChain();
+        enemies.launchEnemy(e, 14.0, 0.55);
+        callbacks.onFloatingDamage(
+          e.position.clone().add(new THREE.Vector3(0, 2.3, 0)),
+          res.dealt,
+          '#f5d061',
+          '終焉ノ翼',
+          true,
+        );
+      }
+    }
   }
 }

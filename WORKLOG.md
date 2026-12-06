@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 10:26 | 作業者: Antigravity
+- **作業内容**: 第3弾・いれーな「混沌（カオス）」完全刷新を実装（変身演出 3.2s→1.5s短縮＋衝撃波吹き飛ばし、基礎時間 45s→18s短縮＋攻撃・スキル・弾命中で最大+10s延長、変身中の通常攻撃を広範囲白金×漆黒斬撃＋自動追尾混沌羽刃2枚の「三神器・混沌乱舞」化、終了時および`X`再入力でフィニッシュ大技「終焉ノ翼（カオス・フィナーレ）」発動）
+- **変更ファイル**: `src/data/characters.json`, `src/combat/CombatSystem.ts`, `src/core/GameEngine.ts`, `tests/combat_and_data.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（46/46件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 10:11 | 作業者: Antigravity
 - **作業内容**: いれーな専属プレイでも他5術師の技・モデルを活かせる2本柱を実装（①援護術師システム：`G`キーで控え術師を呼び出す全6キャラ分の援護技 `AssistSystem.ts`、セーブ連携 `assistCharId`、拠点メニュー `援護編成` UI、HUD `G`キースロット追加 / ②術師試練ボス＆任務：`enemies.json` に `boss_yuji`・`boss_megumi`・`boss_toji`・`boss_gojo` を追加し、`EnemyModels.ts` で専用3Dモデル、`EnemyAI.ts` で9種の専用攻撃を実装、`missions.json` に試練任務 m10〜m12 を追加）
 - **変更ファイル**: `src/combat/AssistSystem.ts`, `src/data/types.ts`, `src/data/enemies.json`, `src/data/missions.json`, `src/core/SaveManager.ts`, `src/core/GameEngine.ts`, `src/entities/models/EnemyModels.ts`, `src/entities/EnemyAI.ts`, `src/App.tsx`, `src/ui/HubMenuModal.tsx`, `src/ui/HudOverlay.tsx`, `tests/combat_and_data.test.ts`, `tests/save_manager.test.ts`, `WORKLOG.md`

@@ -765,9 +765,9 @@ export class SkillExecutor {
         for (const obj of absorbed) {
           vfx.spawnChainResonanceArc(obj.position, origin, '#fde047');
         }
-        const scaleBoost = 1 + Math.min(20, absorbedCount) * 0.22;
+        const scaleBoost = 1 + absorbedCount * 0.22;
         const beamLength = 34 + absorbedCount * 2.2;
-        const beamRadius = 1.85 * Math.min(3.2, 1 + absorbedCount * 0.15);
+        const beamRadius = 1.85 * Math.min(5.0, 1 + absorbedCount * 0.15);
         const totalDmg = baseDmg * scaleBoost;
 
         ctx.onCutin(

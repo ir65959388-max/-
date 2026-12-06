@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-06 21:11 | 作業者: Antigravity
+- **作業内容**: いれーな混沌モード「完全解放（リリース）」の創造物吸収20個ダメージ上限を撤廃（1個ごとに+22%が無制限に加算され、ビーム太さ上限も3.2倍→5.0倍へ拡張）
+- **変更ファイル**: `src/combat/SkillExecutor.ts`, `WORKLOG.md`
+- **検証**: `npm test`（51/51件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 20:53 | 作業者: Antigravity
 - **作業内容**: いれーな創造物の個数制限撤廃＆維持コスト微調整（①`VfxSystem.trimCreatedObjects` の24個上限を撤廃し無制限化・HUDの `/24` 表記を削除 / ②創造物の維持呪力消費を3倍から2倍 `1.1*N + 0.07*N²` へ調整）
 - **変更ファイル**: `src/combat/VfxSystem.ts`, `src/combat/CombatSystem.ts`, `src/ui/HudOverlay.tsx`, `tests/combat_and_data.test.ts`, `WORKLOG.md`

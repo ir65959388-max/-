@@ -207,7 +207,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       )}
 
       {/* Top-Left: Dark Semi-Transparent Vitals Plate (No Blur) */}
-      <div className="fixed top-5 left-5 w-[292px] max-w-[82vw]">
+      <div className="fixed top-5 left-5 w-[292px] max-w-[74vw] origin-top-left scale-125">
         <div className="relative bg-[#07090f]/82 border border-white/12 px-3.5 py-2.5">
           <div
             className="absolute top-0 bottom-0 left-0 w-[3px]"
@@ -343,7 +343,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       </div>
 
       {/* Top-Center: Tactical Compass (only when targets exist), Boss Bar, Active Domain & Clash */}
-      <div className="fixed top-4 left-1/2 -translate-x-1/2 flex w-[min(560px,88vw)] flex-col items-center gap-2">
+      <div className="fixed top-4 left-1/2 -translate-x-1/2 flex w-[min(480px,76vw)] origin-top scale-125 flex-col items-center gap-2">
         {!menuOpen && !sandboxOpen && !hud.missionResult && !hud.clash?.active && hud.compassTargets.length > 0 && (
           <TacticalCompass camYawDeg={hud.camYawDeg} targets={hud.compassTargets} />
         )}
@@ -462,7 +462,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       {!menuOpen && !sandboxOpen && !hud.missionResult && hud.chainCount >= 2 && (
         <div
           key={hud.chainCount}
-          className="animate-chain-pop pointer-events-none fixed top-24 right-8 bg-[#07090f]/78 border border-white/12 border-r-2 px-3.5 py-2 text-right"
+          className="animate-chain-pop pointer-events-none fixed top-28 right-8 origin-top-right scale-125 bg-[#07090f]/78 border border-white/12 border-r-2 px-3.5 py-2 text-right"
           style={{ borderRightColor: chainRank.color }}
         >
           <div
@@ -488,7 +488,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Training Dummy DPS Telemetry */}
       {hud.dummyDps && !menuOpen && !sandboxOpen && !hud.missionResult && (
-        <div className="pointer-events-none fixed top-48 right-6 w-44 border border-amber-400/25 bg-[#07080d]/88 px-3 py-2">
+        <div className="pointer-events-none fixed top-56 right-6 w-44 origin-top-right scale-125 border border-amber-400/25 bg-[#07080d]/88 px-3 py-2">
           <div className="font-serif-jp text-[11px] font-bold tracking-widest text-amber-200">
             訓練カカシ DPS
           </div>
@@ -622,7 +622,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Top-Right Compact Action Bar */}
       {!menuOpen && !sandboxOpen && !hud.missionResult && (
-        <div className="pointer-events-auto fixed top-5 right-5 flex items-center gap-2">
+        <div className="pointer-events-auto fixed top-5 right-5 origin-top-right scale-125 flex items-center gap-2">
           {hud.mode === 'hub' ? (
             <>
               <button
@@ -661,7 +661,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Bottom-Right Subtle Utility Controls (1-line when pointer locked) */}
       {!menuOpen && !sandboxOpen && !hud.missionResult && (
-        <div className="pointer-events-auto fixed bottom-5 right-5 flex flex-col items-end gap-2">
+        <div className="pointer-events-auto fixed bottom-5 right-5 origin-bottom-right scale-125 flex flex-col items-end gap-2">
           {helpOpen && (
             <div className="w-72 bg-[#07090f]/94 border border-white/12 p-3.5 text-[11px] text-slate-300 space-y-1.5">
               <div className="font-serif-jp text-xs font-bold text-amber-200 border-b border-white/10 pb-1.5">
@@ -727,7 +727,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Slim 2-Row Bottom Tactical Skill Dock (No Blur, Left Color Bars) */}
       {!menuOpen && !sandboxOpen && !hud.missionResult && (
-        <div className="pointer-events-auto fixed bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 max-w-[min(940px,96vw)]">
+        <div className="pointer-events-auto fixed bottom-4 left-1/2 -translate-x-1/2 origin-bottom scale-125 flex flex-col items-center gap-1.5 max-w-[min(860px,78vw)]">
           {/* Row 1: Irena Floating Weapon Stance Bar & Stack Count */}
           {hud.charId === 'irena_oc' && (
             <div className="flex items-center gap-3 bg-[#07090f]/82 border border-white/12 px-3 py-1">

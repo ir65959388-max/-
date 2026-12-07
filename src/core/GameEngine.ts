@@ -464,7 +464,7 @@ export class GameEngine {
     } else if (area.id === 'world_tour') {
       this.camera.far = 10000;
       this.camera.updateProjectionMatrix();
-      this.player.worldCruiseMultiplier = 4.2;
+      this.player.worldCruiseMultiplier = 2.4;
       this.worldTour.setup((x, z) => this.haizoraWorld.groundAt(x, z));
       this.audio.playUiClick();
       this.emitCutin('いれーなの世界旅', '灰空の航路 — 世界を構築中...', '#38bdf8');

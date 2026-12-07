@@ -3,9 +3,10 @@ import { removeAndDispose } from '../core/ResourceDisposal';
 import type { EnemyAIManager } from '../entities/EnemyAI';
 import type { VfxSystem } from '../combat/VfxSystem';
 import type { AudioSynth } from '../core/AudioSynth';
+import { WORLD_TOUR_SCALE } from './HaizoraWorldBridge';
 import type { OpenWorldZone, OpenWorldCompassEntry } from './OpenWorldManager';
 
-export const WORLD_TOUR_FAST_TRAVEL_ZONES: OpenWorldZone[] = [
+const RAW_FAST_TRAVEL_ZONES: OpenWorldZone[] = [
   { id: 'plains', name: '錆びた平原（中央）', subtitle: '旅のはじまりの土地・給水塔/風車', pos: [0, 35, 0], accent: '#a3e635' },
   { id: 'city', name: '廃墟都市（北）', subtitle: '止まった時計の街・電波塔/図書館', pos: [0, 50, -3300], accent: '#38bdf8' },
   { id: 'desert', name: '砂の高速道路（東）', subtitle: '砂に呑まれた大動脈・貨物船/旧空港', pos: [3500, 50, 100], accent: '#f59e0b' },
@@ -15,6 +16,11 @@ export const WORLD_TOUR_FAST_TRAVEL_ZONES: OpenWorldZone[] = [
   { id: 'ash', name: '灰の海・旧王都（南）', subtitle: '灰の海の底に沈む大聖堂と王都', pos: [0, 45, 7400], accent: '#cbd5e1' },
   { id: 'far', name: '最果ての地（極南）', subtitle: '灰の向こうに残された静かな台地', pos: [0, 120, 11500], accent: '#c084fc' },
 ];
+
+export const WORLD_TOUR_FAST_TRAVEL_ZONES: OpenWorldZone[] = RAW_FAST_TRAVEL_ZONES.map((z) => ({
+  ...z,
+  pos: [z.pos[0] * WORLD_TOUR_SCALE, z.pos[1] * WORLD_TOUR_SCALE, z.pos[2] * WORLD_TOUR_SCALE],
+}));
 
 interface UpdraftRing {
   id: string;
@@ -75,6 +81,7 @@ export class WorldTourManager {
     this.clear();
     this.active = true;
     this.groundAtFn = groundAt;
+    const K = WORLD_TOUR_SCALE;
 
     // 1. Updraft Wind Rings near Plains spawn & major regional sky routes
     const ringCoords: [number, number, number][] = [
@@ -91,7 +98,10 @@ export class WorldTourManager {
       [0, 95, 11420],
     ];
     for (let i = 0; i < ringCoords.length; i++) {
-      const [x, yOff, z] = ringCoords[i];
+      const [rx, ryOff, rz] = ringCoords[i];
+      const x = rx * K;
+      const yOff = ryOff * K;
+      const z = rz * K;
       const baseH = groundAt(x, z);
       const ry = Math.max(yOff, baseH + 16);
       const mesh = new THREE.Mesh(
@@ -198,18 +208,19 @@ export class WorldTourManager {
       },
       {
         id: 'wt_oldcap_sukuna',
-        label: '旧王都大聖堂・両面宿儺',
+        label: '旧王都大聖堂・最強の呪王 宿儺',
         relicName: '灰空の王冠',
         pos: [0, 7400],
         isBoss: true,
-        enemyIds: ['sukuna'],
-        rewardCrystals: 1600,
-        rewardXp: 1100,
+        enemyIds: ['sukuna_true'],
+        rewardCrystals: 4000,
+        rewardXp: 3000,
         accent: '#fde047',
       },
     ];
 
     for (const def of encDefs) {
+      def.pos = [def.pos[0] * K, def.pos[1] * K];
       const groundY = groundAt(def.pos[0], def.pos[1]);
       const beacon = new THREE.Mesh(
         new THREE.RingGeometry(def.isBoss ? 6.0 : 4.2, def.isBoss ? 7.0 : 4.9, 32),
@@ -252,7 +263,9 @@ export class WorldTourManager {
       [0, 11500, 500],
     ];
     for (let i = 0; i < crystalCoords.length; i++) {
-      const [x, z, val] = crystalCoords[i];
+      const [cx, cz, val] = crystalCoords[i];
+      const x = cx * K;
+      const z = cz * K;
       const gy = groundAt(x, z) + 2.5;
       const mesh = new THREE.Mesh(
         new THREE.OctahedronGeometry(1.5, 0),

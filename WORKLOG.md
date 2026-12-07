@@ -5,6 +5,12 @@
 ## 記載ルール
 - **1回の作業が完了するごとに必ず追記する**（コード変更・ドキュメント更新を問わず）
 - **最新の作業を一番上（`## ログ一覧` の直下）に追記する**
+
+### 2026-12-07 17:56 | 作業者: Antigravity (AIエージェント)
+- **作業内容**: ワールドツアーの世界を0.7倍に縮小（シーンscale＋座標変換）、飛行速度を4.2→2.4倍・上昇15に低下、旧王都の最強ボスを`sukuna_true`化し報酬増
+- **変更ファイル**: `src/world/HaizoraWorldBridge.ts` / `src/world/WorldTourManager.ts` / `src/core/GameEngine.ts` / `src/entities/PlayerController.ts`
+- **検証**: `npx tsc --noEmit` エラー0 / `npm test` 54/54（ブラウザ検証なし）
+
 - 以下のフォーマットを守り、**「何をしたか」** と **「作業者（自分は誰か）」** を必ず明記する
 
 ```markdown

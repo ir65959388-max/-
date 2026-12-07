@@ -92,6 +92,9 @@ interface HaizoraWindow {
   SKY?: HaizoraSkyApi;
 }
 
+/** 世界全体の縮尺（ゲーム座標 = Haizora座標 × この値） */
+export const WORLD_TOUR_SCALE = 0.7;
+
 let loadPromise: Promise<HaizoraSkyApi> | null = null;
 
 function ensureHaizoraLoaded(): Promise<HaizoraSkyApi> {
@@ -122,6 +125,8 @@ export class HaizoraWorldBridge {
   public active = false;
   private sky: HaizoraSkyApi | null = null;
   private mainScene: THREE.Scene | null = null;
+  private localPlayer = new THREE.Vector3();
+  private localCam = new THREE.Vector3();
   private initialized = false;
   private mounted = false;
   private savedFog: THREE.Scene['fog'] = null;
@@ -154,6 +159,7 @@ export class HaizoraWorldBridge {
     this.savedBg = mainScene.background;
 
     if (!this.mounted) {
+      sky.gfx.scene.scale.setScalar(WORLD_TOUR_SCALE);
       mainScene.add(sky.gfx.scene);
       this.mounted = true;
     }
@@ -163,12 +169,15 @@ export class HaizoraWorldBridge {
 
   public groundAt(x: number, z: number, playerY = 0): number {
     if (!this.sky) return 0;
-    let h = this.sky.groundAt(x, z);
-    if (this.sky.oldCapital && this.sky.oldCapital.isInside(x, z)) {
-      const capY = this.sky.oldCapital.surfaceYAt(x, z, Math.max(playerY + 2, 120));
+    const k = WORLD_TOUR_SCALE;
+    const lx = x / k;
+    const lz = z / k;
+    let h = this.sky.groundAt(lx, lz);
+    if (this.sky.oldCapital && this.sky.oldCapital.isInside(lx, lz)) {
+      const capY = this.sky.oldCapital.surfaceYAt(lx, lz, Math.max(playerY / k + 2, 120));
       if (capY > h) h = capY;
     }
-    return h;
+    return h * k;
   }
 
   public update(
@@ -180,6 +189,11 @@ export class HaizoraWorldBridge {
   ): void {
     if (!this.active || !this.sky || !this.mainScene) return;
     const sky = this.sky;
+    const inv = 1 / WORLD_TOUR_SCALE;
+    this.localPlayer.copy(playerPos).multiplyScalar(inv);
+    this.localCam.copy(camPos).multiplyScalar(inv);
+    playerPos = this.localPlayer;
+    camPos = this.localCam;
 
     if (sky.state) {
       // Gentle time-of-day progression starting at crisp morning (10:00)

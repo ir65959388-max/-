@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-07 16:31 | 作業者: Antigravity
+- **作業内容**: 「殴った気持ちよさ（アクションのキレ）」強化を実装（①`EnemyAI.knockbackEnemy` を追加し、通常攻撃・3段目・強スキルで雑魚やブレイク中ボスが大きく吹っ飛ぶ＆宙に浮くリアクションを実装 / ②`CombatSystem` で通常3段目に52msヒットストップ・FOVズームパンチ・カメラシェイク、強スキル命中時に40msヒットストップ・FOVパンチを付与 / ③`AudioSynth.playHit` に重低音サブベースと鋭いアタック音を重ねてヒット音を重厚化）
+- **変更ファイル**: `src/core/AudioSynth.ts`, `src/entities/EnemyAI.ts`, `src/combat/CombatSystem.ts`, `WORKLOG.md`
+- **検証**: `npm test`（51/51件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-07 15:43 | 作業者: Antigravity
 - **作業内容**: 戦闘視認性の抜本改善（①夜4ステージの霧軽減＋環境光・平行光・リムライトを増強しステージを明るく調整 / ②生存中の全敵に足元リング `zaneiHighlight` を常時表示・平時エミッシブ底上げ `0.42→0.62` で背景から浮かび上がらせる / ③`VfxSystem` の爆発・衝撃波・斬撃・スパークと `IrenaVfx` の完全解放ビームの不透明度・サイズ・粒子数を抑制＆シャープ化し、敵のシルエットとモーションを隠さないよう調整）
 - **変更ファイル**: `src/data/areas.json`, `src/world/AreaBuilder.ts`, `src/entities/EnemyAI.ts`, `src/combat/VfxSystem.ts`, `src/combat/vfx/IrenaVfx.ts`, `WORKLOG.md`

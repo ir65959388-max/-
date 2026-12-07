@@ -197,6 +197,30 @@ export class EnemyAIManager {
     enemy.stunTimer = Math.max(enemy.stunTimer, 0.55);
   }
 
+  public knockbackEnemy(
+    enemy: EnemyInstance,
+    dir: THREE.Vector3,
+    horizontalForce: number,
+    upwardLift = 0,
+  ): void {
+    if (!enemy.alive || enemy.spec.isDummy) return;
+    const isBrokenBoss = enemy.spec.isBoss && enemy.breakTimer > 0;
+    const scale = enemy.spec.isBoss && !isBrokenBoss ? 0.35 : 1.0;
+    const h = horizontalForce * scale;
+    const nx = dir.x;
+    const nz = dir.z;
+    const len = Math.hypot(nx, nz) || 1;
+    enemy.velocity.x = (nx / len) * h;
+    enemy.velocity.z = (nz / len) * h;
+    if (upwardLift > 0 && (!enemy.spec.isBoss || isBrokenBoss)) {
+      enemy.velocity.y = Math.max(enemy.velocity.y, upwardLift);
+      enemy.airJuggleTimer = Math.max(enemy.airJuggleTimer, 0.42);
+    }
+    if (h >= 10 && (!enemy.spec.isBoss || isBrokenBoss)) {
+      enemy.stunTimer = Math.max(enemy.stunTimer, 0.36);
+    }
+  }
+
   public suspendAirborneEnemy(enemy: EnemyInstance, duration = 0.35): void {
     if (!enemy.alive || enemy.spec.isDummy) return;
     if (enemy.position.y > 0.45) {

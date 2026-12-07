@@ -108,11 +108,13 @@ export class AudioSynth {
 
   public playHit(heavy = false): void {
     if (heavy) {
-      this.playTone(150, 42, 0.22, 'triangle', 0.42);
-      this.playNoise(0.16, 480, 'lowpass', 0.34, 1.0);
+      this.playTone(95, 28, 0.24, 'sine', 0.48);
+      this.playTone(320, 72, 0.16, 'triangle', 0.36);
+      this.playNoise(0.18, 620, 'lowpass', 0.38, 1.1);
+      this.playNoise(0.08, 2200, 'bandpass', 0.24, 1.8);
     } else {
-      this.playTone(210, 68, 0.11, 'triangle', 0.28);
-      this.playNoise(0.09, 900, 'bandpass', 0.2, 1.4);
+      this.playTone(165, 52, 0.13, 'triangle', 0.32);
+      this.playNoise(0.09, 1150, 'bandpass', 0.24, 1.5);
     }
   }
 

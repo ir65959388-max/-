@@ -1178,6 +1178,16 @@ export class CombatSystem {
               );
               this.metrics.recordDamageDealt(res.dealt);
               this.registerHitChain();
+              if (!e.spec.isDummy) {
+                const kbDir = e.position.clone().sub(player.position);
+                const heavySkill = dmg >= this.charSpec.baseAtk * 2.2;
+                enemies.knockbackEnemy(e, kbDir, heavySkill ? 14 : 7, heavySkill ? 5.0 : 0);
+                audio.playHit(heavySkill);
+                if (heavySkill) {
+                  this.hitstopTimer = Math.max(this.hitstopTimer, 0.04);
+                  player.triggerFovPunch(-3.2, 0.14);
+                }
+              }
               callbacks.onFloatingDamage(
                 e.position.clone().add(new THREE.Vector3(0, 1.9, 0)),
                 res.dealt,
@@ -1701,11 +1711,17 @@ export class CombatSystem {
           enemies.launchEnemy(e, 14.0, 0.5);
           enemies.triggerBreak(e, 1.6, vfx);
           this.triggerCreationResonance(player.position, missionTime, enemies, vfx, audio, callbacks);
+        } else {
+          enemies.knockbackEnemy(e, forward, step === 2 ? 18 : 6.5, step === 2 ? 7.0 : 0);
         }
 
         audio.playHit(step === 2);
         if (step === 2) {
-          this.hitstopTimer = Math.max(this.hitstopTimer, 0.036);
+          this.hitstopTimer = Math.max(this.hitstopTimer, 0.052);
+          player.triggerFovPunch(-4.2, 0.16);
+          player.triggerCameraShake(0.28);
+        } else {
+          player.triggerCameraShake(0.1);
         }
         callbacks.onFloatingDamage(
           e.position.clone().add(new THREE.Vector3(0, 1.8, 0)),

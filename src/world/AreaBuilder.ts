@@ -19,6 +19,7 @@ import {
   type StageMaterialPalette,
   type StreetDetailsConfig,
 } from './StageArchitecture';
+import { buildTokyoOpenWorldScenery } from './OpenWorldScenery';
 
 export interface HubStation {
   id: 'mission_board' | 'tool_shrine' | 'training_area';
@@ -1034,6 +1035,11 @@ export class AreaBuilder {
         height: lm.h,
       });
     }
+
+    // 3. Dense Urban Cityscape, Avenue Streetlights, District Props & Horizon Framing
+    buildTokyoOpenWorldScenery(root, physics, mats, this.textures, isSoftwareGl);
+    this.addMountainRidgeRing(root, 345, '#191d2b', _area.seed + 17, 1.5, 42);
+    this.addHorizonHazeRing(root, 395, 58, '#2b3248', 0.28);
   }
 
   private buildNightMissionArea(

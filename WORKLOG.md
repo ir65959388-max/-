@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-07 16:49 | 作業者: Antigravity
+- **作業内容**: 東京呪術圏（オープンワールド）の景観密度を大幅強化（`OpenWorldScenery.ts` を新設し、幹線道路の白線破線・街灯48基・南高専の石畳中庭/朱鳥居/石灯籠6基/桜＆杉並木・渋谷歩道/信号機/連絡橋/駐車車両・杉沢校庭トラック＆サッカーゴール・少年院の外壁/コンテナ・新宿のクレーター/大破車両/瓦礫68個・4象限の中層ビル群約90棟＋遠景山並み＆霧リングをインスタンシング中心で追加）
+- **変更ファイル**: `src/world/OpenWorldScenery.ts`, `src/world/AreaBuilder.ts`, `WORKLOG.md`
+- **検証**: `npm test`（52/52件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-07 16:45 | 作業者: Antigravity
 - **作業内容**: **オープンワールドモード「東京呪術圏（`tokyo_open_world`）」**を実装（①620m×620mシームレスマップに全5区画〈南・呪術高専安全拠点 / 中央・渋谷駅 / 西・杉沢第三高校 / 東・霧の少年院 / 北・新宿決戦区画〉と幹線道路を統合 / ②`OpenWorldManager` による近接エンカウント8スポット・結晶鉱脈6ノード・安全圏外での突発「百鬼夜行」襲撃・リスポーン＆報酬システム / ③タクティカルコンパス連携・5区画ファストトラベル・任務メニューからの出撃導線を追加）
 - **変更ファイル**: `src/data/areas.json`, `src/world/OpenWorldManager.ts`, `src/world/AreaBuilder.ts`, `src/core/SaveManager.ts`, `src/core/GameEngine.ts`, `src/ui/FreeBattleDrawer.tsx`, `src/ui/HubMenuModal.tsx`, `src/App.tsx`, `tests/combat_and_data.test.ts`, `WORKLOG.md`

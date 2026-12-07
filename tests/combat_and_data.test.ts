@@ -18,11 +18,12 @@ import { CombatSystem } from '../src/combat/CombatSystem';
 import { getAssistMeta } from '../src/combat/AssistSystem';
 import { computeInitialClashState } from '../src/combat/DomainSystem';
 import { selectEnemyAttack } from '../src/entities/EnemyAI';
+import { OPEN_WORLD_FAST_TRAVEL_ZONES } from '../src/world/OpenWorldManager';
 
 test('Game data catalogs are complete and cross-references resolve validly', () => {
   assert.equal(CHARACTERS.length, 6);
   assert.equal(ENEMIES.length, 15);
-  assert.equal(AREAS.length, 6);
+  assert.equal(AREAS.length, 7);
   assert.equal(MISSIONS.length, 13);
   assert.equal(CURSED_TOOLS.length, 6);
   assert.equal(BINDING_VOWS.length, 5);
@@ -304,3 +305,12 @@ test('Irena Chaos gauge locks during Chaos Mode, drains 3x for objects, and uses
   combat.chaosTimer = 0;
   assert.ok(Math.abs(combat.getIrenaMaintenanceDrain(10) - 18) < 1e-6);
 });
+
+test('Open World area and 5 fast-travel zones are registered cleanly', () => {
+  const ow = getAreaById('tokyo_open_world');
+  assert.equal(ow.size, 620);
+  assert.deepEqual(ow.spawnPoint, [0, 0, 210]);
+  assert.equal(OPEN_WORLD_FAST_TRAVEL_ZONES.length, 5);
+  assert.equal(OPEN_WORLD_FAST_TRAVEL_ZONES[0].id, 'hub');
+});
+

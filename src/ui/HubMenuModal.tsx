@@ -18,6 +18,7 @@ interface HubMenuModalProps {
   save: SaveData;
   onClose: () => void;
   onStartMission: (missionId: string) => void;
+  onStartOpenWorld: () => void;
   onSelectChar: (charId: string) => void;
   onSelectAssistChar: (charId: string) => void;
   onUpgradeRefinement: (charId: string) => { ok: boolean; reason?: string };
@@ -43,6 +44,7 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
   save,
   onClose,
   onStartMission,
+  onStartOpenWorld,
   onSelectChar,
   onSelectAssistChar,
   onUpgradeRefinement,
@@ -186,16 +188,25 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
                 <p className="text-xs text-slate-400 leading-relaxed">
                   任務を受注すると現場へ転移し「帳」が降下します。特級ボスはHP50%以下で領域展開を行います。
                 </p>
-                <button
-                  onClick={() => onToggleUnlockAll(!save.unlockAllMissionsDebug)}
-                  className={`clip-chamfer-sm border px-3 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    save.unlockAllMissionsDebug
-                      ? 'border-amber-400/50 bg-amber-500/12 text-amber-200'
-                      : 'border-white/12 bg-white/[0.03] text-slate-300 hover:bg-white/[0.08]'
-                  }`}
-                >
-                  {save.unlockAllMissionsDebug ? '全任務解放：ON' : '全任務を即時解放'}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={onStartOpenWorld}
+                    className="clip-chamfer-sm flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-amber-400 px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-slate-950 hover:from-amber-400 hover:to-amber-300 shadow-[0_0_18px_rgba(245,158,11,0.28)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>東京呪術圏（オープンワールド）へ出撃</span>
+                  </button>
+                  <button
+                    onClick={() => onToggleUnlockAll(!save.unlockAllMissionsDebug)}
+                    className={`clip-chamfer-sm border px-3 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      save.unlockAllMissionsDebug
+                        ? 'border-amber-400/50 bg-amber-500/12 text-amber-200'
+                        : 'border-white/12 bg-white/[0.03] text-slate-300 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {save.unlockAllMissionsDebug ? '全任務解放：ON' : '全任務を即時解放'}
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">

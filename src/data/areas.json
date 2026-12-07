@@ -183,5 +183,27 @@
     "seed": 777,
     "landmarks": [],
     "zaneiWaypoints": []
+  },
+  {
+    "id": "tokyo_open_world",
+    "name": "東京呪術圏（オープンワールド）",
+    "subtitle": "高専・杉沢・少年院・渋谷・新宿が繋がる広域探索エリア",
+    "size": 620,
+    "isHub": false,
+    "timeOfDay": "night",
+    "skyColor": "#0b1120",
+    "horizonColor": "#1c2842",
+    "fogColor": "#0e1626",
+    "fogDensity": 0.0028,
+    "tobariFogDensity": 0.0045,
+    "groundColor": "#222733",
+    "keyLightColor": "#b8d6ff",
+    "keyLightIntensity": 1.35,
+    "hemiSkyColor": "#4c6794",
+    "hemiGroundColor": "#18202c",
+    "spawnPoint": [0, 0, 210],
+    "seed": 999,
+    "landmarks": [],
+    "zaneiWaypoints": []
   }
 ]

@@ -354,6 +354,8 @@ export class AreaBuilder {
 
     if (area.isHub) {
       this.buildHubJujutsuHigh(area, root, physics, hubStations, mats, updaters, isSoftwareGl);
+    } else if (area.id === 'tokyo_open_world') {
+      this.buildTokyoOpenWorld(area, root, physics, mats, isSoftwareGl);
     } else {
       this.buildNightMissionArea(area, root, physics, mats, updaters, isSoftwareGl);
     }
@@ -907,6 +909,131 @@ export class AreaBuilder {
     this.addHorizonHazeRing(root, 124, 34, '#7d444d', 0.24);
     this.addMountainRidgeRing(root, 148, '#4a2f43', area.seed + 91, 1.38, 30);
     this.addHorizonHazeRing(root, 178, 46, '#9c544e', 0.2);
+  }
+
+  private buildTokyoOpenWorld(
+    _area: AreaSpec,
+    root: THREE.Group,
+    physics: PhysicsAABB,
+    mats: StageMaterialPalette,
+    isSoftwareGl: boolean,
+  ): void {
+    const cast = !isSoftwareGl;
+
+    // 1. Connecting Cross-City Avenue Markings (North-South & East-West)
+    const roadNS = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 520),
+      new THREE.MeshStandardMaterial({ color: '#1b212d', roughness: 0.92 }),
+    );
+    roadNS.rotation.x = -Math.PI / 2;
+    roadNS.position.set(0, 0.03, 0);
+    roadNS.receiveShadow = cast;
+    root.add(roadNS);
+
+    const roadEW = new THREE.Mesh(
+      new THREE.PlaneGeometry(460, 22),
+      new THREE.MeshStandardMaterial({ color: '#1b212d', roughness: 0.92 }),
+    );
+    roadEW.rotation.x = -Math.PI / 2;
+    roadEW.position.set(0, 0.032, 18);
+    roadEW.receiveShadow = cast;
+    root.add(roadEW);
+
+    // Central Shibuya Scramble Crossing
+    const cross = new THREE.Mesh(
+      new THREE.PlaneGeometry(54, 54),
+      new THREE.MeshStandardMaterial({
+        map: this.textures.shibuyaCrosswalk,
+        bumpMap: this.textures.asphaltBump,
+        bumpScale: 0.06,
+        roughness: 0.88,
+        metalness: 0.04,
+        envMapIntensity: 0.25,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      }),
+    );
+    cross.rotation.x = -Math.PI / 2;
+    cross.position.set(0, 0.04, 0);
+    cross.receiveShadow = cast;
+    root.add(cross);
+
+    // 2. Five Seamless Districts
+    const districts: {
+      type:
+        | 'school_main'
+        | 'school_3f'
+        | 'gym'
+        | 'detention_block'
+        | 'watchtower'
+        | 'tower'
+        | 'mid_building'
+        | 'ruin_tower'
+        | 'rubble_platform'
+        | 'overpass';
+      x: number;
+      z: number;
+      w: number;
+      d: number;
+      h: number;
+      label: string;
+    }[] = [
+      // South: Jujutsu High Safe Zone
+      { type: 'school_main', x: 0, z: 248, w: 36, d: 12, h: 9.5, label: '呪術高専・本館' },
+      // Center: Shibuya
+      { type: 'overpass', x: 0, z: 34, w: 46, d: 6, h: 6.2, label: '渋谷歩道橋' },
+      { type: 'tower', x: -46, z: -38, w: 24, d: 24, h: 34, label: '渋谷タワー西' },
+      { type: 'tower', x: 46, z: -38, w: 22, d: 22, h: 28, label: '渋谷タワー東' },
+      { type: 'mid_building', x: -44, z: 16, w: 20, d: 22, h: 16, label: '渋谷ビル西' },
+      { type: 'mid_building', x: 44, z: 16, w: 20, d: 22, h: 19, label: '渋谷ビル東' },
+      // West: Sugisawa High
+      { type: 'school_3f', x: -185, z: -18, w: 50, d: 16, h: 13.5, label: '杉沢本校舎' },
+      { type: 'gym', x: -145, z: 16, w: 22, d: 28, h: 10.5, label: '杉沢体育館' },
+      // East: Detention Center
+      { type: 'detention_block', x: 180, z: -26, w: 52, d: 18, h: 14, label: '少年院本棟' },
+      { type: 'watchtower', x: 145, z: 26, w: 8, d: 8, h: 18, label: '監視塔西' },
+      { type: 'watchtower', x: 215, z: 26, w: 8, d: 8, h: 18, label: '監視塔東' },
+      // North: Shinjuku Ruins
+      { type: 'ruin_tower', x: -50, z: -195, w: 24, d: 24, h: 38, label: '新宿廃墟ビル西' },
+      { type: 'ruin_tower', x: 50, z: -195, w: 24, d: 24, h: 36, label: '新宿廃墟ビル東' },
+      { type: 'rubble_platform', x: -20, z: -155, w: 12, d: 10, h: 4.5, label: '新宿瓦礫西' },
+      { type: 'rubble_platform', x: 22, z: -165, w: 12, d: 10, h: 5.5, label: '新宿瓦礫東' },
+    ];
+
+    for (let i = 0; i < districts.length; i++) {
+      const lm = districts[i];
+      if (lm.type === 'overpass') {
+        root.add(buildShibuyaOverpass(lm, mats, physics, isSoftwareGl));
+        continue;
+      }
+      let group: THREE.Group;
+      if (lm.type === 'school_main') {
+        group = buildTraditionalSchoolPavilion(lm, mats, isSoftwareGl);
+      } else if (lm.type === 'school_3f') {
+        group = buildJapaneseSchool3F(lm, i, mats, isSoftwareGl);
+      } else if (lm.type === 'gym') {
+        group = buildSchoolGym(lm, mats, isSoftwareGl);
+      } else if (lm.type === 'detention_block') {
+        group = buildDetentionBlock(lm, mats, isSoftwareGl);
+      } else if (lm.type === 'watchtower') {
+        group = buildWatchtower(lm, mats, isSoftwareGl).group;
+      } else if (lm.type === 'ruin_tower') {
+        group = buildShinjukuRuinTower(lm, i, mats, isSoftwareGl);
+      } else if (lm.type === 'rubble_platform') {
+        group = buildRubblePlatform(lm, i, mats, isSoftwareGl);
+      } else {
+        group = buildShibuyaSkyscraper(lm, i, mats, isSoftwareGl);
+      }
+      root.add(group);
+      physics.addBox({
+        id: `ow_${i}`,
+        x: lm.x,
+        z: lm.z,
+        width: lm.w,
+        depth: lm.d,
+        height: lm.h,
+      });
+    }
   }
 
   private buildNightMissionArea(

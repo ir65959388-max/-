@@ -256,6 +256,12 @@ export class SaveManager {
     this.save();
   }
 
+  public addOpenWorldReward(crystals: number, xp: number): void {
+    this.data.crystals += crystals;
+    this.data.xp += xp;
+    this.save();
+  }
+
   public setUnlockAllMissionsDebug(enabled: boolean): void {
     this.data.unlockAllMissionsDebug = enabled;
     this.save();

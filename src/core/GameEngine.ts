@@ -37,6 +37,7 @@ import { disposeObject3D, disposeTextureRecord } from './ResourceDisposal';
 import { TobariSystem } from '../world/TobariSystem';
 import { ZaneiSystem } from '../world/ZaneiSystem';
 import { EnvironmentFx } from '../world/EnvironmentFx';
+import { OpenWorldManager } from '../world/OpenWorldManager';
 import { PlayerController } from '../entities/PlayerController';
 import { ShikigamiManager } from '../entities/ShikigamiManager';
 import { EnemyAIManager, type EnemyInstance } from '../entities/EnemyAI';
@@ -93,6 +94,7 @@ export class GameEngine {
   private tobari = new TobariSystem();
   private zanei = new ZaneiSystem();
   private environmentFx = new EnvironmentFx();
+  private openWorld: OpenWorldManager;
   private vfx: VfxSystem;
   private domain: DomainSystem;
   private player: PlayerController;
@@ -173,6 +175,7 @@ export class GameEngine {
 
     this.textures = createProceduralTextures(this.renderer);
     this.areaBuilder = new AreaBuilder(this.textures);
+    this.openWorld = new OpenWorldManager(this.scene);
     this.vfx = new VfxSystem(this.scene, this.physics);
     this.domain = new DomainSystem(this.scene, this.textures);
     this.shikigami = new ShikigamiManager(this.scene);
@@ -238,6 +241,7 @@ export class GameEngine {
     this.shikigami.clear();
     this.enemies.clear();
     this.assist.reset();
+    this.openWorld.clear();
     this.activeWaveIndex = 0;
     this.dpsTracker.reset();
     this.lockedEnemyId = null;
@@ -440,15 +444,34 @@ export class GameEngine {
     this.syncLoadoutToSystems(true);
     this.combat.domainGauge = 100;
 
-    // Place a training dummy ahead of spawn so players can test combos immediately
-    const dummyPos: [number, number, number] = [
-      area.spawnPoint[0],
-      area.spawnPoint[1],
-      area.spawnPoint[2] - 12,
-    ];
-    this.enemies.spawn('training_dummy', dummyPos);
+    if (area.id === 'tokyo_open_world') {
+      this.openWorld.setup();
+      this.enemies.spawn('training_dummy', [0, 0, 196]);
+      this.audio.playUiClick();
+      this.emitCutin('オープンワールド', '東京呪術圏 — 全域シームレス開放', '#f5d061');
+    } else {
+      // Place a training dummy ahead of spawn so players can test combos immediately
+      const dummyPos: [number, number, number] = [
+        area.spawnPoint[0],
+        area.spawnPoint[1],
+        area.spawnPoint[2] - 12,
+      ];
+      this.enemies.spawn('training_dummy', dummyPos);
+      this.audio.playUiClick();
+      this.emitCutin('フリーバトル舞台切替', area.name, '#f5d061');
+    }
+    this.emitHudSnapshot();
+  }
+
+  public launchOpenWorld(): void {
+    this.loadFreeBattleArea('tokyo_open_world');
+  }
+
+  public fastTravelOpenWorld(pos: [number, number, number], label: string): void {
+    if (!this.openWorld.active) return;
+    this.player.setSpawn(pos);
     this.audio.playUiClick();
-    this.emitCutin('フリーバトル舞台切替', area.name, '#f5d061');
+    this.emitCutin('ファストトラベル', label, '#38bdf8');
     this.emitHudSnapshot();
   }
 
@@ -1302,6 +1325,22 @@ export class GameEngine {
       // Update VFX
       this.vfx.update(dt);
 
+      // Update Open World encounters, crystal nodes, and Hyakki Yakou ambushes
+      if (this.openWorld.active) {
+        this.openWorld.update(dt, this.elapsed, this.player.position, this.enemies, this.vfx, this.audio, {
+          onGrantReward: (crystals, xp, healPct) => {
+            this.saveManager.addOpenWorldReward(crystals, xp);
+            this.combat.hp = Math.min(
+              this.combat.maxHp,
+              this.combat.hp + Math.round(this.combat.maxHp * healPct),
+            );
+            this.listeners.onSaveUpdate(this.saveManager.getData());
+          },
+          onCutin: (subtitle, title, accent) => this.emitCutin(subtitle, title, accent),
+          onFloatingText: (pos, color, label) => this.emitFloatingDamage(pos, 0, color, label, true),
+        });
+      }
+
       // Check Mission Victory (all combat enemies including boss defeated)
       if (this.mode === 'mission' && this.enemies.getAliveCombatEnemies().length === 0) {
         const mission = this.activeMission;
@@ -1453,6 +1492,17 @@ export class GameEngine {
           label: '残穢',
           angleDeg: bearingAngleDeg(zTarget.position.x, zTarget.position.z),
           distance: Math.round(zTarget.position.distanceTo(this.player.position)),
+        });
+      }
+    }
+    if (this.openWorld.active) {
+      for (const t of this.openWorld.getCompassTargets(this.player.position)) {
+        compassTargets.push({
+          id: `ow_${t.id}`,
+          kind: t.kind === 'crystal' ? 'hub' : t.kind,
+          label: t.label,
+          angleDeg: bearingAngleDeg(t.x, t.z),
+          distance: Math.round(Math.hypot(t.x - this.player.position.x, t.z - this.player.position.z)),
         });
       }
     }

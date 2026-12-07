@@ -137,6 +137,10 @@ export default function App() {
             engineRef.current?.loadFreeBattleArea(areaId);
             closeSandbox();
           }}
+          onFastTravel={(pos, label) => {
+            engineRef.current?.fastTravelOpenWorld(pos, label);
+            closeSandbox();
+          }}
         />
       )}
 
@@ -150,6 +154,11 @@ export default function App() {
             setMenuOpen(false);
             setSandboxOpen(false);
             engineRef.current?.startMission(id);
+          }}
+          onStartOpenWorld={() => {
+            setMenuOpen(false);
+            setSandboxOpen(false);
+            engineRef.current?.launchOpenWorld();
           }}
           onSelectChar={(id) => engineRef.current?.selectCharacter(id)}
           onSelectAssistChar={(id) => engineRef.current?.selectAssistCharacter(id)}

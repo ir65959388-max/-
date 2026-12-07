@@ -1,6 +1,7 @@
 import React from 'react';
-import { Trash2, X, HeartPulse, MapPin, Sun, Sunset, Moon } from 'lucide-react';
+import { Trash2, X, HeartPulse, MapPin, Sun, Sunset, Moon, Compass } from 'lucide-react';
 import { AREAS, ENEMIES, type SandboxState, type TimeOfDay } from '../data';
+import { OPEN_WORLD_FAST_TRAVEL_ZONES } from '../world/OpenWorldManager';
 
 interface FreeBattleDrawerProps {
   open: boolean;
@@ -16,6 +17,7 @@ interface FreeBattleDrawerProps {
   onResetDummyDps: () => void;
   onSpawnBossRush: () => void;
   onSpawnVirtualCreations?: () => void;
+  onFastTravel?: (pos: [number, number, number], label: string) => void;
 }
 
 export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
@@ -32,6 +34,7 @@ export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
   onResetDummyDps,
   onSpawnBossRush,
   onSpawnVirtualCreations,
+  onFastTravel,
 }) => {
   if (!open) return null;
 
@@ -250,6 +253,39 @@ export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
             ))}
           </div>
         </section>
+
+        {/* Open World Fast Travel */}
+        {currentAreaId === 'tokyo_open_world' && onFastTravel && (
+          <section>
+            <div className="flex items-center gap-2">
+              <div className="h-3.5 w-[2px] bg-sky-400" />
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-sky-200">
+                <Compass className="h-3.5 w-3.5 text-sky-400" />
+                <span>ファストトラベル（東京呪術圏）</span>
+              </h3>
+            </div>
+            <div className="mt-2.5 flex flex-col gap-1.5">
+              {OPEN_WORLD_FAST_TRAVEL_ZONES.map((zone) => (
+                <button
+                  key={zone.id}
+                  onClick={() => onFastTravel(zone.pos, zone.name)}
+                  className="clip-chamfer-sm flex items-center justify-between gap-2 border border-white/10 bg-[#0b0e16]/90 px-3 py-2 text-left hover:border-sky-400/50 hover:bg-[#121826] transition-colors cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-100 truncate">{zone.name}</div>
+                    <div className="text-[10px] text-slate-400 truncate">{zone.subtitle}</div>
+                  </div>
+                  <span
+                    className="text-[10px] font-semibold whitespace-nowrap shrink-0"
+                    style={{ color: zone.accent }}
+                  >
+                    転移
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* 3. Instant Stage Switch */}
         <section>

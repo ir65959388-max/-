@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-07 16:45 | 作業者: Antigravity
+- **作業内容**: **オープンワールドモード「東京呪術圏（`tokyo_open_world`）」**を実装（①620m×620mシームレスマップに全5区画〈南・呪術高専安全拠点 / 中央・渋谷駅 / 西・杉沢第三高校 / 東・霧の少年院 / 北・新宿決戦区画〉と幹線道路を統合 / ②`OpenWorldManager` による近接エンカウント8スポット・結晶鉱脈6ノード・安全圏外での突発「百鬼夜行」襲撃・リスポーン＆報酬システム / ③タクティカルコンパス連携・5区画ファストトラベル・任務メニューからの出撃導線を追加）
+- **変更ファイル**: `src/data/areas.json`, `src/world/OpenWorldManager.ts`, `src/world/AreaBuilder.ts`, `src/core/SaveManager.ts`, `src/core/GameEngine.ts`, `src/ui/FreeBattleDrawer.tsx`, `src/ui/HubMenuModal.tsx`, `src/App.tsx`, `tests/combat_and_data.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（52/52件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-07 16:31 | 作業者: Antigravity
 - **作業内容**: 「殴った気持ちよさ（アクションのキレ）」強化を実装（①`EnemyAI.knockbackEnemy` を追加し、通常攻撃・3段目・強スキルで雑魚やブレイク中ボスが大きく吹っ飛ぶ＆宙に浮くリアクションを実装 / ②`CombatSystem` で通常3段目に52msヒットストップ・FOVズームパンチ・カメラシェイク、強スキル命中時に40msヒットストップ・FOVパンチを付与 / ③`AudioSynth.playHit` に重低音サブベースと鋭いアタック音を重ねてヒット音を重厚化）
 - **変更ファイル**: `src/core/AudioSynth.ts`, `src/entities/EnemyAI.ts`, `src/combat/CombatSystem.ts`, `WORKLOG.md`

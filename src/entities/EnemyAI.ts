@@ -371,16 +371,16 @@ export class EnemyAIManager {
     for (const e of this.enemies) {
       if (!e.alive) continue;
 
-      // Zanei enemy aura ring visibility
+      // Always show subtle enemy foot ring so enemies never blend into dark terrain; brighten on Zanei
       const zMat = e.rig.zaneiHighlight.material as THREE.MeshBasicMaterial;
-      zMat.opacity = zaneiActive && !e.spec.isDummy ? 0.75 : 0;
+      zMat.opacity = e.spec.isDummy ? 0 : zaneiActive ? 0.85 : 0.34;
       if (zaneiActive) e.rig.zaneiHighlight.rotation.z = elapsed * 2.2;
 
       // Hit flash feedback
       if (e.hitFlashTimer > 0) {
         e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
         for (const m of e.rig.hitFlashMats) {
-          m.emissiveIntensity = e.hitFlashTimer > 0 ? 1.35 : 0.42;
+          m.emissiveIntensity = e.hitFlashTimer > 0 ? 1.35 : 0.62;
         }
       }
 
@@ -409,7 +409,7 @@ export class EnemyAIManager {
             m.emissiveIntensity = 0.8 + pulse * 1.15;
           } else {
             m.emissive.copy(baseEm);
-            m.emissiveIntensity = 0.42;
+            m.emissiveIntensity = 0.62;
           }
         }
       }

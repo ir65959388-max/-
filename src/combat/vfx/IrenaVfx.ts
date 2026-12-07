@@ -13,17 +13,18 @@ export function spawnChaosReleaseBeam(
   radius: number,
   absorbedPositions: THREE.Vector3[],
 ): void {
-  // 1. Visual absorption tethers rushing from every consumed object into Irena's core!
-  for (const p of absorbedPositions) {
+  // 1. Visual absorption tethers rushing from consumed objects into Irena's core (capped for clarity & perf)
+  const visualTethers = absorbedPositions.slice(0, 6);
+  for (const p of visualTethers) {
     const dist = p.distanceTo(origin);
     if (dist > 0.5) {
       const d = origin.clone().sub(p).normalize();
-      ctx.spawnBeam(p, d, dist, 0.22, '#ffffff', '#f5d061', 0.32);
+      ctx.spawnBeam(p, d, dist, 0.16, '#ffffff', '#f5d061', 0.24);
     }
-    ctx.spawnSparkBurst(p, 8, '#f5d061', '#ffffff', 8, 2.5, 0.42);
+    ctx.spawnSparkBurst(p, 5, '#f5d061', '#ffffff', 7, 2.0, 0.32);
   }
 
-  // 2. Massive Golden-Black Multi-Layered Spiral Beam
+  // 2. Crisp Golden-Black Multi-Layered Spiral Beam (semi-transparent so targets remain visible)
   const group = new THREE.Group();
   group.position.copy(origin);
   group.lookAt(origin.clone().add(direction));
@@ -31,14 +32,14 @@ export function spawnChaosReleaseBeam(
   const coreMat = new THREE.MeshBasicMaterial({
     color: '#ffffff',
     transparent: true,
-    opacity: 0.98,
+    opacity: 0.72,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
   const goldMat = new THREE.MeshBasicMaterial({
     color: '#f5d061',
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.46,
     side: THREE.DoubleSide,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -46,20 +47,21 @@ export function spawnChaosReleaseBeam(
   const darkSheathMat = new THREE.MeshBasicMaterial({
     color: '#07080d',
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.36,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
 
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.42, radius * 0.42, length, 14), coreMat);
+  const r = radius * 0.78;
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.42, r * 0.42, length, 14), coreMat);
   core.rotation.x = Math.PI / 2;
   core.position.z = length * 0.5;
 
-  const goldMid = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.85, radius * 1.05, length, 16, 1, true), goldMat);
+  const goldMid = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r * 1.05, length, 16, 1, true), goldMat);
   goldMid.rotation.x = Math.PI / 2;
   goldMid.position.z = length * 0.5;
 
-  const darkOuter = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.18, radius * 1.4, length, 16, 1, true), darkSheathMat);
+  const darkOuter = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.18, r * 1.4, length, 16, 1, true), darkSheathMat);
   darkOuter.rotation.x = Math.PI / 2;
   darkOuter.position.z = length * 0.5;
 

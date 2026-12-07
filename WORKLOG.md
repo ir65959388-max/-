@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-07 15:43 | 作業者: Antigravity
+- **作業内容**: 戦闘視認性の抜本改善（①夜4ステージの霧軽減＋環境光・平行光・リムライトを増強しステージを明るく調整 / ②生存中の全敵に足元リング `zaneiHighlight` を常時表示・平時エミッシブ底上げ `0.42→0.62` で背景から浮かび上がらせる / ③`VfxSystem` の爆発・衝撃波・斬撃・スパークと `IrenaVfx` の完全解放ビームの不透明度・サイズ・粒子数を抑制＆シャープ化し、敵のシルエットとモーションを隠さないよう調整）
+- **変更ファイル**: `src/data/areas.json`, `src/world/AreaBuilder.ts`, `src/entities/EnemyAI.ts`, `src/combat/VfxSystem.ts`, `src/combat/vfx/IrenaVfx.ts`, `WORKLOG.md`
+- **検証**: `npm test`（51/51件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-06 22:11 | 作業者: Antigravity
 - **作業内容**: ①「虚無・火力測定室 `void_arena`」の `U` キー／ボタンを「押すたびに `+1無量大数（1e68）` 無限加算」へ変更 / ②`HudOverlay.tsx` の訓練カカシDPSパネルを横幅自動拡張（`w-auto max-w-[90vw]`）にし、兆〜無量大数の日本語単位フォーマット `formatBigNumber` を DPSパネル・フローティングダメージ・創造カウント・カットインへ適用して巨大桁数でも一目で読めるよう改善
 - **変更ファイル**: `src/combat/CombatSystem.ts`, `src/core/GameEngine.ts`, `src/combat/SkillExecutor.ts`, `src/ui/FreeBattleDrawer.tsx`, `src/ui/HudOverlay.tsx`, `WORKLOG.md`

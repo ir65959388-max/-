@@ -108,7 +108,7 @@ export class VfxSystem {
     const mat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.56,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -128,7 +128,7 @@ export class VfxSystem {
         const ease = 1 - Math.pow(1 - t, 2.2);
         const s = THREE.MathUtils.lerp(startRadius, endRadius, ease);
         mesh.scale.setScalar(s);
-        mat.opacity = (1 - t) * 0.92;
+        mat.opacity = (1 - t) * 0.56;
       },
     });
   }
@@ -145,18 +145,19 @@ export class VfxSystem {
     const group = new THREE.Group();
     group.position.copy(pos);
     const items: { sprite: THREE.Sprite; vel: THREE.Vector3; baseScale: number; mat: THREE.SpriteMaterial }[] = [];
+    const safeCount = Math.min(12, count);
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < safeCount; i++) {
       const mat = new THREE.SpriteMaterial({
         map: this.starTex,
         color: i % 2 === 0 ? colorA : colorB,
         transparent: true,
-        opacity: 1,
+        opacity: 0.65,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       });
       const sp = new THREE.Sprite(mat);
-      const baseScale = 0.45 + Math.random() * 0.7;
+      const baseScale = 0.3 + Math.random() * 0.42;
       sp.scale.setScalar(baseScale);
       const ang = Math.random() * Math.PI * 2;
       const spd = speed * (0.35 + Math.random() * 0.75);
@@ -381,7 +382,7 @@ export class VfxSystem {
     const outerMat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.58,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -389,7 +390,7 @@ export class VfxSystem {
     const innerMat = new THREE.MeshBasicMaterial({
       color: '#ffffff',
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.62,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -410,8 +411,8 @@ export class VfxSystem {
       maxLife: 0.24,
       update: (_dt, t) => {
         arcPivot.scale.setScalar(1 + t * 0.42);
-        outerMat.opacity = (1 - t) * 0.92;
-        innerMat.opacity = (1 - t) * 0.85;
+        outerMat.opacity = (1 - t) * 0.58;
+        innerMat.opacity = (1 - t) * 0.62;
       },
     });
   }
@@ -471,31 +472,31 @@ export class VfxSystem {
   }
 
   public spawnExplosion(pos: THREE.Vector3, colorHex: string, radius: number, duration = 0.55): void {
+    const safeRadius = radius * 0.72;
     if (radius >= 3.2) {
       const groundY = this.physics.getGroundHeightAt(pos.x, pos.z, pos.y + 0.8);
-      this.decals.spawnCrater(new THREE.Vector3(pos.x, groundY, pos.z), radius * 0.72, colorHex);
+      this.decals.spawnCrater(new THREE.Vector3(pos.x, groundY, pos.z), safeRadius * 0.8, colorHex);
     }
     const mat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.44,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
     const sphere = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), mat);
     sphere.position.copy(pos);
     this.scene.add(sphere);
-    this.spawnShockwave(pos, colorHex, 0.5, radius * 1.4, duration, false);
-    this.spawnShockwave(pos, '#ffffff', 0.3, radius * 0.95, duration * 0.78, true);
+    this.spawnShockwave(pos, colorHex, 0.5, safeRadius * 1.45, duration, false);
 
     this.effects.push({
       obj: sphere,
       life: duration,
       maxLife: duration,
       update: (_dt, t) => {
-        const s = THREE.MathUtils.lerp(0.6, radius, Math.pow(t, 0.55));
+        const s = THREE.MathUtils.lerp(0.5, safeRadius, Math.pow(t, 0.55));
         sphere.scale.setScalar(s);
-        mat.opacity = (1 - t) * 0.82;
+        mat.opacity = (1 - t) * 0.44;
       },
     });
   }

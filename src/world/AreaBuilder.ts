@@ -78,13 +78,13 @@ export function applyTimeOfDayToArea(
       if (uniforms.uIsTwilight) uniforms.uIsTwilight.value = 1.0;
     }
   } else {
-    scene.background = new THREE.Color('#070b14');
-    scene.fog = new THREE.FogExp2('#0b1120', 0.0068);
-    built.hemiLight.color.set('#475569');
-    built.hemiLight.groundColor.set('#0f172a');
-    built.hemiLight.intensity = 0.56;
-    built.keyLight.color.set('#93c5fd');
-    built.keyLight.intensity = 1.32;
+    scene.background = new THREE.Color('#0c1220');
+    scene.fog = new THREE.FogExp2('#10192b', 0.0048);
+    built.hemiLight.color.set('#64748b');
+    built.hemiLight.groundColor.set('#1e293b');
+    built.hemiLight.intensity = 0.92;
+    built.keyLight.color.set('#a8d0ff');
+    built.keyLight.intensity = 1.75;
     built.keyLight.position.set(44, 48, -74);
     if (uniforms) {
       uniforms.uTop?.value.set('#070b14');
@@ -294,14 +294,14 @@ export class AreaBuilder {
     const hemiLight = new THREE.HemisphereLight(
       area.isHub ? '#6c5887' : area.hemiSkyColor,
       area.isHub ? '#241818' : area.hemiGroundColor,
-      area.isHub ? 0.66 : isShinjuku ? 0.46 : 0.5,
+      area.isHub ? 0.66 : isShinjuku ? 0.85 : 0.92,
     );
     hemiLight.position.set(0, 60, 0);
     root.add(hemiLight);
 
     const keyLight = new THREE.DirectionalLight(
       area.isHub ? '#ff9d62' : area.keyLightColor,
-      area.isHub ? 1.88 : area.keyLightIntensity * 1.18,
+      area.isHub ? 1.88 : area.keyLightIntensity * 1.65,
     );
     // Hub uses low-angle sunset light aligned with sky sunDir to cast long dramatic courtyard shadows
     keyLight.position.set(area.isHub ? -56 : 44, area.isHub ? 17 : 48, area.isHub ? -76 : -74);
@@ -322,8 +322,8 @@ export class AreaBuilder {
     root.add(keyLight);
 
     const rimLight = new THREE.DirectionalLight(
-      area.isHub ? '#6d63a8' : isShinjuku ? '#93c5fd' : '#60a5fa',
-      area.isHub ? 0.48 : isShinjuku ? 0.56 : 0.68,
+      area.isHub ? '#6d63a8' : isShinjuku ? '#93c5fd' : '#7dd3fc',
+      area.isHub ? 0.48 : isShinjuku ? 0.92 : 1.05,
     );
     rimLight.position.set(area.isHub ? 42 : -44, area.isHub ? 24 : 30, area.isHub ? 52 : 56);
     root.add(rimLight);

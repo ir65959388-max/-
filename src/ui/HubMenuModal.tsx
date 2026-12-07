@@ -19,6 +19,7 @@ interface HubMenuModalProps {
   onClose: () => void;
   onStartMission: (missionId: string) => void;
   onStartOpenWorld: () => void;
+  onStartWorldTour: () => void;
   onSelectChar: (charId: string) => void;
   onSelectAssistChar: (charId: string) => void;
   onUpgradeRefinement: (charId: string) => { ok: boolean; reason?: string };
@@ -45,6 +46,7 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
   onClose,
   onStartMission,
   onStartOpenWorld,
+  onStartWorldTour,
   onSelectChar,
   onSelectAssistChar,
   onUpgradeRefinement,
@@ -189,6 +191,13 @@ export const HubMenuModal: React.FC<HubMenuModalProps> = ({
                   任務を受注すると現場へ転移し「帳」が降下します。特級ボスはHP50%以下で領域展開を行います。
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={onStartWorldTour}
+                    className="clip-chamfer-sm flex items-center gap-1.5 bg-gradient-to-r from-sky-400 to-cyan-300 px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-slate-950 hover:from-sky-300 hover:to-cyan-200 shadow-[0_0_18px_rgba(56,189,248,0.32)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>いれーなの世界旅（大陸横断）へ出発</span>
+                  </button>
                   <button
                     onClick={onStartOpenWorld}
                     className="clip-chamfer-sm flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-amber-400 px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-slate-950 hover:from-amber-400 hover:to-amber-300 shadow-[0_0_18px_rgba(245,158,11,0.28)] transition-all whitespace-nowrap shrink-0 cursor-pointer"

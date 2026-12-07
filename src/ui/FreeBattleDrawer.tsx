@@ -2,6 +2,7 @@ import React from 'react';
 import { Trash2, X, HeartPulse, MapPin, Sun, Sunset, Moon, Compass } from 'lucide-react';
 import { AREAS, ENEMIES, type SandboxState, type TimeOfDay } from '../data';
 import { OPEN_WORLD_FAST_TRAVEL_ZONES } from '../world/OpenWorldManager';
+import { WORLD_TOUR_FAST_TRAVEL_ZONES } from '../world/WorldTourManager';
 
 interface FreeBattleDrawerProps {
   open: boolean;
@@ -254,18 +255,25 @@ export const FreeBattleDrawer: React.FC<FreeBattleDrawerProps> = ({
           </div>
         </section>
 
-        {/* Open World Fast Travel */}
-        {currentAreaId === 'tokyo_open_world' && onFastTravel && (
+        {/* Open World / World Tour Fast Travel */}
+        {(currentAreaId === 'tokyo_open_world' || currentAreaId === 'world_tour') && onFastTravel && (
           <section>
             <div className="flex items-center gap-2">
               <div className="h-3.5 w-[2px] bg-sky-400" />
               <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-sky-200">
                 <Compass className="h-3.5 w-3.5 text-sky-400" />
-                <span>ファストトラベル（東京呪術圏）</span>
+                <span>
+                  {currentAreaId === 'world_tour'
+                    ? 'ファストトラベル（世界旅5カ国）'
+                    : 'ファストトラベル（東京呪術圏）'}
+                </span>
               </h3>
             </div>
             <div className="mt-2.5 flex flex-col gap-1.5">
-              {OPEN_WORLD_FAST_TRAVEL_ZONES.map((zone) => (
+              {(currentAreaId === 'world_tour'
+                ? WORLD_TOUR_FAST_TRAVEL_ZONES
+                : OPEN_WORLD_FAST_TRAVEL_ZONES
+              ).map((zone) => (
                 <button
                   key={zone.id}
                   onClick={() => onFastTravel(zone.pos, zone.name)}

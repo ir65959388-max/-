@@ -20,6 +20,7 @@ import {
   type StreetDetailsConfig,
 } from './StageArchitecture';
 import { buildTokyoOpenWorldScenery } from './OpenWorldScenery';
+import { buildWorldTourScenery } from './WorldTourScenery';
 
 export interface HubStation {
   id: 'mission_board' | 'tool_shrine' | 'training_area';
@@ -357,6 +358,10 @@ export class AreaBuilder {
       this.buildHubJujutsuHigh(area, root, physics, hubStations, mats, updaters, isSoftwareGl);
     } else if (area.id === 'tokyo_open_world') {
       this.buildTokyoOpenWorld(area, root, physics, mats, isSoftwareGl);
+    } else if (area.id === 'world_tour') {
+      buildWorldTourScenery(root, physics, mats, this.textures, isSoftwareGl);
+      this.addMountainRidgeRing(root, 460, '#2a3b54', area.seed + 31, 1.8, 56);
+      this.addHorizonHazeRing(root, 520, 72, '#93c5fd', 0.25);
     } else {
       this.buildNightMissionArea(area, root, physics, mats, updaters, isSoftwareGl);
     }

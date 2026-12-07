@@ -38,6 +38,7 @@ import { TobariSystem } from '../world/TobariSystem';
 import { ZaneiSystem } from '../world/ZaneiSystem';
 import { EnvironmentFx } from '../world/EnvironmentFx';
 import { OpenWorldManager } from '../world/OpenWorldManager';
+import { WorldTourManager } from '../world/WorldTourManager';
 import { PlayerController } from '../entities/PlayerController';
 import { ShikigamiManager } from '../entities/ShikigamiManager';
 import { EnemyAIManager, type EnemyInstance } from '../entities/EnemyAI';
@@ -95,6 +96,7 @@ export class GameEngine {
   private zanei = new ZaneiSystem();
   private environmentFx = new EnvironmentFx();
   private openWorld: OpenWorldManager;
+  private worldTour: WorldTourManager;
   private vfx: VfxSystem;
   private domain: DomainSystem;
   private player: PlayerController;
@@ -176,6 +178,7 @@ export class GameEngine {
     this.textures = createProceduralTextures(this.renderer);
     this.areaBuilder = new AreaBuilder(this.textures);
     this.openWorld = new OpenWorldManager(this.scene);
+    this.worldTour = new WorldTourManager(this.scene);
     this.vfx = new VfxSystem(this.scene, this.physics);
     this.domain = new DomainSystem(this.scene, this.textures);
     this.shikigami = new ShikigamiManager(this.scene);
@@ -242,6 +245,8 @@ export class GameEngine {
     this.enemies.clear();
     this.assist.reset();
     this.openWorld.clear();
+    this.worldTour.clear();
+    this.player.worldCruiseMultiplier = 1.0;
     this.activeWaveIndex = 0;
     this.dpsTracker.reset();
     this.lockedEnemyId = null;
@@ -449,6 +454,12 @@ export class GameEngine {
       this.enemies.spawn('training_dummy', [0, 0, 196]);
       this.audio.playUiClick();
       this.emitCutin('オープンワールド', '東京呪術圏 — 全域シームレス開放', '#f5d061');
+    } else if (area.id === 'world_tour') {
+      this.worldTour.setup();
+      this.player.worldCruiseMultiplier = 1.75;
+      this.enemies.spawn('training_dummy', [0, 0, 276]);
+      this.audio.playUiClick();
+      this.emitCutin('いれーなの世界旅', '5カ国大陸横断 — 箒で空へ飛び立とう！', '#38bdf8');
     } else {
       // Place a training dummy ahead of spawn so players can test combos immediately
       const dummyPos: [number, number, number] = [
@@ -467,11 +478,26 @@ export class GameEngine {
     this.loadFreeBattleArea('tokyo_open_world');
   }
 
+  public launchWorldTour(): void {
+    if (this.saveManager.getData().selectedCharId !== 'irena_oc') {
+      this.selectCharacter('irena_oc');
+    }
+    this.loadFreeBattleArea('world_tour');
+  }
+
   public fastTravelOpenWorld(pos: [number, number, number], label: string): void {
     if (!this.openWorld.active) return;
     this.player.setSpawn(pos);
     this.audio.playUiClick();
     this.emitCutin('ファストトラベル', label, '#38bdf8');
+    this.emitHudSnapshot();
+  }
+
+  public fastTravelWorldTour(pos: [number, number, number], label: string): void {
+    if (!this.worldTour.active) return;
+    this.player.setSpawn(pos);
+    this.audio.playUiClick();
+    this.emitCutin('転移魔法', label, '#38bdf8');
     this.emitHudSnapshot();
   }
 
@@ -1340,6 +1366,28 @@ export class GameEngine {
           onFloatingText: (pos, color, label) => this.emitFloatingDamage(pos, 0, color, label, true),
         });
       }
+      if (this.worldTour.active) {
+        this.worldTour.update(dt, this.elapsed, this.player.position, this.enemies, this.vfx, this.audio, {
+          onAirBoost: () => this.player.triggerAirBoost(2.8, 13),
+          onGrantReward: (crystals, xp, healPct, relicName) => {
+            const unlocked = this.saveManager.unlockWorldTourRelicReward(
+              crystals,
+              xp,
+              Boolean(relicName),
+            );
+            this.combat.hp = Math.min(
+              this.combat.maxHp,
+              this.combat.hp + Math.round(this.combat.maxHp * healPct),
+            );
+            this.listeners.onSaveUpdate(this.saveManager.getData());
+            if (unlocked) {
+              this.emitCutin('秘宝コレクション解放！', unlocked, '#fde047');
+            }
+          },
+          onCutin: (subtitle, title, accent) => this.emitCutin(subtitle, title, accent),
+          onFloatingText: (pos, color, label) => this.emitFloatingDamage(pos, 0, color, label, true),
+        });
+      }
 
       // Check Mission Victory (all combat enemies including boss defeated)
       if (this.mode === 'mission' && this.enemies.getAliveCombatEnemies().length === 0) {
@@ -1499,6 +1547,17 @@ export class GameEngine {
       for (const t of this.openWorld.getCompassTargets(this.player.position)) {
         compassTargets.push({
           id: `ow_${t.id}`,
+          kind: t.kind === 'crystal' ? 'hub' : t.kind,
+          label: t.label,
+          angleDeg: bearingAngleDeg(t.x, t.z),
+          distance: Math.round(Math.hypot(t.x - this.player.position.x, t.z - this.player.position.z)),
+        });
+      }
+    }
+    if (this.worldTour.active) {
+      for (const t of this.worldTour.getCompassTargets(this.player.position)) {
+        compassTargets.push({
+          id: `wt_${t.id}`,
           kind: t.kind === 'crystal' ? 'hub' : t.kind,
           label: t.label,
           angleDeg: bearingAngleDeg(t.x, t.z),

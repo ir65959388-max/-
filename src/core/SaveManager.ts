@@ -262,6 +262,28 @@ export class SaveManager {
     this.save();
   }
 
+  public unlockWorldTourRelicReward(
+    crystals: number,
+    xp: number,
+    grantRelic: boolean,
+  ): string | null {
+    this.data.crystals += crystals;
+    this.data.xp += xp;
+    let unlockedName: string | null = null;
+    if (grantRelic) {
+      const nextTool = CURSED_TOOLS.find((t) => !this.data.ownedToolIds.includes(t.id));
+      if (nextTool) {
+        this.data.ownedToolIds.push(nextTool.id);
+        unlockedName = `呪具「${nextTool.name}」`;
+      } else {
+        this.data.crystals += 300;
+        unlockedName = '秘宝換金ボーナス +300 結晶';
+      }
+    }
+    this.save();
+    return unlockedName;
+  }
+
   public setUnlockAllMissionsDebug(enabled: boolean): void {
     this.data.unlockAllMissionsDebug = enabled;
     this.save();

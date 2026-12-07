@@ -51,6 +51,8 @@ export class PlayerController {
   public chaosTransformProgress = 0; // 0 when inactive, 0..1 while transforming
   public speedMultiplier = 1.0;
   public dashDistanceMultiplier = 1.0;
+  public worldCruiseMultiplier = 1.0;
+  public airBoostTimer = 0;
 
   public rig: PlayerVisualRig;
   private charSpec: CharacterSpec;
@@ -86,6 +88,14 @@ export class PlayerController {
     this.rig = buildPlayerModel(charSpec.id, shadowTex, isSoftwareGl);
     this.scene.add(this.rig.root);
     this.airJumpsLeft = charSpec.maxAirJumps;
+  }
+
+  public triggerAirBoost(duration = 2.6, liftVy = 12): void {
+    this.airBoostTimer = Math.max(this.airBoostTimer, duration);
+    this.flightActive = true;
+    this.grounded = false;
+    this.velocity.y = Math.max(this.velocity.y, liftVy);
+    this.fovBoostTimer = Math.max(this.fovBoostTimer, 0.9);
   }
 
   public isParkourBoostActive(): boolean {
@@ -475,7 +485,9 @@ export class PlayerController {
       }
     } else if (this.flightActive && this.charSpec.flightType === 'creation_wings') {
       // Free 3D Creation Wings flight (Space ascends, air-suspend keeps crisp combat hover)
-      const flySpd = moveSpeed * (isSprinting ? 1.65 : 1.25);
+      if (this.airBoostTimer > 0) this.airBoostTimer = Math.max(0, this.airBoostTimer - dt);
+      const boostMult = this.airBoostTimer > 0 ? 1.85 : 1.0;
+      const flySpd = moveSpeed * (isSprinting ? 1.65 : 1.25) * this.worldCruiseMultiplier * boostMult;
       const targetVx = hasMove ? _moveDir.x * flySpd : 0;
       const targetVz = hasMove ? _moveDir.z * flySpd : 0;
       this.velocity.x = THREE.MathUtils.damp(this.velocity.x, targetVx, 9, dt);
@@ -483,15 +495,16 @@ export class PlayerController {
 
       let targetVy = this.airSuspendTimer > 0 ? 0.25 : -0.35; // gentle hover glide
       if (spaceHeld) {
-        targetVy = 13.0;
+        targetVy = this.worldCruiseMultiplier > 1 ? 18.0 : 13.0;
         if (this.wingFlapCooldown <= 0) {
           audio.playWingFlap();
           this.wingFlapCooldown = 0.55;
         }
       }
       this.velocity.y = THREE.MathUtils.damp(this.velocity.y, targetVy, 8, dt);
-      if (this.position.y > 68) {
-        this.position.y = 68;
+      const maxFlyY = this.worldCruiseMultiplier > 1 ? 125 : 68;
+      if (this.position.y > maxFlyY) {
+        this.position.y = maxFlyY;
         this.velocity.y = Math.min(0, this.velocity.y);
       }
     } else {

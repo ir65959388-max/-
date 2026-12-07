@@ -138,7 +138,11 @@ export default function App() {
             closeSandbox();
           }}
           onFastTravel={(pos, label) => {
-            engineRef.current?.fastTravelOpenWorld(pos, label);
+            if (hud.areaId === 'world_tour') {
+              engineRef.current?.fastTravelWorldTour(pos, label);
+            } else {
+              engineRef.current?.fastTravelOpenWorld(pos, label);
+            }
             closeSandbox();
           }}
         />
@@ -159,6 +163,11 @@ export default function App() {
             setMenuOpen(false);
             setSandboxOpen(false);
             engineRef.current?.launchOpenWorld();
+          }}
+          onStartWorldTour={() => {
+            setMenuOpen(false);
+            setSandboxOpen(false);
+            engineRef.current?.launchWorldTour();
           }}
           onSelectChar={(id) => engineRef.current?.selectCharacter(id)}
           onSelectAssistChar={(id) => engineRef.current?.selectAssistCharacter(id)}

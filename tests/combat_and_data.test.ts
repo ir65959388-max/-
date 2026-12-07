@@ -19,11 +19,12 @@ import { getAssistMeta } from '../src/combat/AssistSystem';
 import { computeInitialClashState } from '../src/combat/DomainSystem';
 import { selectEnemyAttack } from '../src/entities/EnemyAI';
 import { OPEN_WORLD_FAST_TRAVEL_ZONES } from '../src/world/OpenWorldManager';
+import { WORLD_TOUR_FAST_TRAVEL_ZONES } from '../src/world/WorldTourManager';
 
 test('Game data catalogs are complete and cross-references resolve validly', () => {
   assert.equal(CHARACTERS.length, 6);
   assert.equal(ENEMIES.length, 15);
-  assert.equal(AREAS.length, 7);
+  assert.equal(AREAS.length, 8);
   assert.equal(MISSIONS.length, 13);
   assert.equal(CURSED_TOOLS.length, 6);
   assert.equal(BINDING_VOWS.length, 5);
@@ -312,5 +313,13 @@ test('Open World area and 5 fast-travel zones are registered cleanly', () => {
   assert.deepEqual(ow.spawnPoint, [0, 0, 210]);
   assert.equal(OPEN_WORLD_FAST_TRAVEL_ZONES.length, 5);
   assert.equal(OPEN_WORLD_FAST_TRAVEL_ZONES[0].id, 'hub');
+});
+
+test('World Tour area and 5 countries fast-travel zones are registered cleanly', () => {
+  const wt = getAreaById('world_tour');
+  assert.equal(wt.size, 860);
+  assert.deepEqual(wt.spawnPoint, [0, 0, 290]);
+  assert.equal(WORLD_TOUR_FAST_TRAVEL_ZONES.length, 5);
+  assert.equal(WORLD_TOUR_FAST_TRAVEL_ZONES[0].id, 'sakura_jp');
 });
 

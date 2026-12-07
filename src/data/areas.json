@@ -208,9 +208,9 @@
   },
   {
     "id": "world_tour",
-    "name": "いれーなの世界旅（大陸横断）",
-    "subtitle": "桜の都・魔法学院・黄金砂漠・白銀氷都・天空神殿を箒で巡る旅",
-    "size": 860,
+    "name": "いれーなの世界旅（灰空の航路）",
+    "subtitle": "8地域・全31POI・旧王都が繋がる広大な空を箒で巡る旅",
+    "size": 28000,
     "isHub": false,
     "timeOfDay": "day",
     "skyColor": "#4f9be8",
@@ -223,7 +223,7 @@
     "keyLightIntensity": 2.1,
     "hemiSkyColor": "#bae6fd",
     "hemiGroundColor": "#475569",
-    "spawnPoint": [0, 0, 290],
+    "spawnPoint": [0, 35, 0],
     "seed": 1207,
     "landmarks": [],
     "zaneiWaypoints": []

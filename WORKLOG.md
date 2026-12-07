@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-07 17:27 | 作業者: Antigravity
+- **作業内容**: **世界旅モード（`world_tour`）を「灰空の航路」ワールド本体（`haizora_world_only.js`）へ完全置換**（①`public/haizora_world_only.js` を配置し、`HaizoraWorldBridge.ts` で動的ロード＆`SKY.gfx.scene`・チャンク生成・全31POI・旧王都・大気散乱空・雲・水面・高度霧・景色演出を統合 / ②`areas.json` の `world_tour` を `size: 28000` へ拡張し、カメラ遠クリップを `10000m`、いれーなの飛行クルーズ倍率を `4.2x`・上限高度 `1200m` へ強化 / ③`WorldTourManager.ts` を灰空の8地域〈錆びた平原・廃墟都市・砂の高速道路・水没した街・毒の湿地・雪の高地・灰の海/旧王都・最果ての地〉ファストトラベル＆ご当地ボス配置へ刷新）
+- **変更ファイル**: `public/haizora_world_only.js`, `src/world/HaizoraWorldBridge.ts`, `src/world/AreaBuilder.ts`, `src/world/WorldTourManager.ts`, `src/entities/PlayerController.ts`, `src/core/GameEngine.ts`, `src/data/areas.json`, `tests/combat_and_data.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（54/54件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-07 17:21 | 作業者: Antigravity
 - **作業内容**: 「灰空の航路」のワールド構築手法を取り込み、**世界旅モード（`world_tour`）を平板マップから本格3Dハイトマップ地形へ刷新**（①`WorldTourTerrain.ts` を新設し、Simplex 2D fBM＋Ridged山脈・5バイオーム重みブレンド・傾斜＆標高ベースの頂点カラーリング・北方の海＆水面・空を流れる立体ローポリ雲群を実装 / ②`PhysicsAABB` に `terrainHeightFn` を追加し、プレイヤー・敵・カメラが3D地形の起伏に追従 / ③樹木・氷柱・エンカウントビーコン・敵スポーンをすべて実地形高さへスナップ）
 - **変更ファイル**: `src/world/WorldTourTerrain.ts`, `src/world/PhysicsAABB.ts`, `src/world/AreaBuilder.ts`, `src/world/WorldTourScenery.ts`, `src/world/WorldTourManager.ts`, `tests/combat_and_data.test.ts`, `WORKLOG.md`

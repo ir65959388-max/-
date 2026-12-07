@@ -316,12 +316,13 @@ test('Open World area and 5 fast-travel zones are registered cleanly', () => {
   assert.equal(OPEN_WORLD_FAST_TRAVEL_ZONES[0].id, 'hub');
 });
 
-test('World Tour area and 5 countries fast-travel zones are registered cleanly', () => {
+test('World Tour area and 8 Haizora regions fast-travel zones are registered cleanly', () => {
   const wt = getAreaById('world_tour');
-  assert.equal(wt.size, 860);
-  assert.deepEqual(wt.spawnPoint, [0, 0, 290]);
-  assert.equal(WORLD_TOUR_FAST_TRAVEL_ZONES.length, 5);
-  assert.equal(WORLD_TOUR_FAST_TRAVEL_ZONES[0].id, 'sakura_jp');
+  assert.equal(wt.size, 28000);
+  assert.deepEqual(wt.spawnPoint, [0, 35, 0]);
+  assert.equal(WORLD_TOUR_FAST_TRAVEL_ZONES.length, 8);
+  assert.equal(WORLD_TOUR_FAST_TRAVEL_ZONES[0].id, 'plains');
+  assert.equal(WORLD_TOUR_FAST_TRAVEL_ZONES[6].id, 'ash');
 });
 
 test('WorldTourTerrain heightmap flattens country plateaus and forms northern sea basin', () => {

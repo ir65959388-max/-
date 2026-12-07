@@ -4,14 +4,16 @@ import type { EnemyAIManager } from '../entities/EnemyAI';
 import type { VfxSystem } from '../combat/VfxSystem';
 import type { AudioSynth } from '../core/AudioSynth';
 import type { OpenWorldZone, OpenWorldCompassEntry } from './OpenWorldManager';
-import { worldTourHeightAt } from './WorldTourTerrain';
 
 export const WORLD_TOUR_FAST_TRAVEL_ZONES: OpenWorldZone[] = [
-  { id: 'sakura_jp', name: '始まりの桜の都（南）', subtitle: '安全拠点・旅の出発地', pos: [0, 0, 290], accent: '#f9a8d4' },
-  { id: 'clock_city', name: '魔法学院都市ロベリア（中央）', subtitle: '時計塔と石畳の街', pos: [0, 0, 26], accent: '#38bdf8' },
-  { id: 'desert_pyramid', name: '黄金砂漠・太陽神殿（西）', subtitle: 'ピラミッドとオアシス', pos: [-235, 0, 18], accent: '#f59e0b' },
-  { id: 'snow_castle', name: '白銀の氷都（東）', subtitle: '氷の城と雪原', pos: [235, 0, 18], accent: '#bae6fd' },
-  { id: 'sky_temple', name: '雲上の天空神殿（北）', subtitle: '標高26mの空中遺跡', pos: [0, 27, -248], accent: '#fde047' },
+  { id: 'plains', name: '錆びた平原（中央）', subtitle: '旅のはじまりの土地・給水塔/風車', pos: [0, 35, 0], accent: '#a3e635' },
+  { id: 'city', name: '廃墟都市（北）', subtitle: '止まった時計の街・電波塔/図書館', pos: [0, 50, -3300], accent: '#38bdf8' },
+  { id: 'desert', name: '砂の高速道路（東）', subtitle: '砂に呑まれた大動脈・貨物船/旧空港', pos: [3500, 50, 100], accent: '#f59e0b' },
+  { id: 'drowned', name: '水没した街（西）', subtitle: '屋根だけが残った港町・教会/クレーン', pos: [-3300, 45, 700], accent: '#60a5fa' },
+  { id: 'marsh', name: '毒の湿地（南東）', subtitle: '甘い匂いのする死の沼・冷却塔/研究所', pos: [2400, 30, 3100], accent: '#4ade80' },
+  { id: 'snow', name: '雪の高地（北西）', subtitle: '空に近い白い山々・山小屋/大ダム', pos: [-3150, 720, -3000], accent: '#e0f2fe' },
+  { id: 'ash', name: '灰の海・旧王都（南）', subtitle: '灰の海の底に沈む大聖堂と王都', pos: [0, 45, 7400], accent: '#cbd5e1' },
+  { id: 'far', name: '最果ての地（極南）', subtitle: '灰の向こうに残された静かな台地', pos: [0, 120, 11500], accent: '#c084fc' },
 ];
 
 interface UpdraftRing {
@@ -63,55 +65,56 @@ export class WorldTourManager {
   private rings: UpdraftRing[] = [];
   private encounters: CountryEncounter[] = [];
   private crystals: SkyCrystal[] = [];
+  private groundAtFn: (x: number, z: number) => number = () => 0;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
   }
 
-  public setup(): void {
+  public setup(groundAt: (x: number, z: number) => number): void {
     this.clear();
     this.active = true;
+    this.groundAtFn = groundAt;
 
-    // 1. 14 Updraft Wind Rings guiding sky travel between all 5 countries
+    // 1. Updraft Wind Rings near Plains spawn & major regional sky routes
     const ringCoords: [number, number, number][] = [
-      [0, 10, 225],
-      [0, 14, 155],
-      [0, 14, 85],
-      [-70, 12, 0],
-      [-145, 14, 0],
-      [-205, 12, 0],
-      [70, 12, 0],
-      [145, 14, 0],
-      [205, 12, 0],
-      [0, 12, -85],
-      [-12, 16, -155],
-      [12, 22, -185],
-      [0, 28, -212],
-      [0, 32, -238],
+      [0, 26, -80],
+      [0, 38, -220],
+      [180, 32, -160],
+      [-180, 32, 160],
+      [0, 40, -3220],
+      [3420, 42, 100],
+      [-3220, 35, 700],
+      [2320, 24, 3100],
+      [-3100, 710, -2920],
+      [0, 38, 7320],
+      [0, 95, 11420],
     ];
     for (let i = 0; i < ringCoords.length; i++) {
-      const [x, y, z] = ringCoords[i];
+      const [x, yOff, z] = ringCoords[i];
+      const baseH = groundAt(x, z);
+      const ry = Math.max(yOff, baseH + 16);
       const mesh = new THREE.Mesh(
-        new THREE.TorusGeometry(4.2, 0.28, 8, 28),
+        new THREE.TorusGeometry(5.0, 0.34, 8, 28),
         new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.78 }),
       );
-      mesh.position.set(x, y, z);
+      mesh.position.set(x, ry, z);
       if (Math.abs(x) > Math.abs(z)) mesh.rotation.y = Math.PI / 2;
       this.scene.add(mesh);
       this.rings.push({
         id: `ring_${i}`,
-        pos: new THREE.Vector3(x, y, z),
+        pos: new THREE.Vector3(x, ry, z),
         cooldown: 0,
         mesh,
       });
     }
 
-    // 2. 5 Country Bosses (with World Relics) + 3 Regional Encounters
+    // 2. Regional Bosses & Curse Packs across Haizora's 8 Regions
     const encDefs: {
       id: string;
       label: string;
       relicName?: string;
-      pos: [number, number, number];
+      pos: [number, number];
       isBoss: boolean;
       enemyIds: string[];
       rewardCrystals: number;
@@ -119,52 +122,42 @@ export class WorldTourManager {
       accent: string;
     }[] = [
       {
-        id: 'wt_sakura_pack',
-        label: '桜並木の呪霊群',
-        pos: [0, 0, 210],
+        id: 'wt_plains_pack',
+        label: '錆びた平原・呪霊群',
+        pos: [120, -120],
         isBoss: false,
         enemyIds: ['curse_grade2', 'curse_grade2', 'curse_grade1'],
         rewardCrystals: 220,
         rewardXp: 150,
-        accent: '#f9a8d4',
+        accent: '#a3e635',
       },
       {
-        id: 'wt_sakura_boss',
-        label: '桜の都・花御',
-        relicName: '桜風の魔導結晶',
-        pos: [42, 0, 245],
+        id: 'wt_plains_hanami',
+        label: '風車の丘・花御',
+        relicName: '風車の緑晶',
+        pos: [1100, 900],
         isBoss: true,
         enemyIds: ['hanami'],
         rewardCrystals: 750,
         rewardXp: 480,
-        accent: '#f9a8d4',
+        accent: '#22c55e',
       },
       {
-        id: 'wt_clock_boss',
-        label: '時計塔の守護者・陀艮',
-        relicName: '蒼穹の懐中時計',
-        pos: [0, 0, -16],
+        id: 'wt_city_mahito',
+        label: '廃墟都市・真人',
+        relicName: '止まった懐中時計',
+        pos: [0, -3300],
         isBoss: true,
-        enemyIds: ['dagon'],
+        enemyIds: ['mahito'],
         rewardCrystals: 880,
         rewardXp: 540,
-        accent: '#38bdf8',
+        accent: '#a855f7',
       },
       {
-        id: 'wt_desert_pack',
-        label: '砂漠街道・呪霊群',
-        pos: [-165, 0, 0],
-        isBoss: false,
-        enemyIds: ['curse_grade1', 'curse_finger', 'curse_grade2'],
-        rewardCrystals: 300,
-        rewardXp: 220,
-        accent: '#f59e0b',
-      },
-      {
-        id: 'wt_desert_boss',
-        label: '太陽ピラミッド・漏瑚',
-        relicName: '太陽の魔導石',
-        pos: [-252, 0, 0],
+        id: 'wt_desert_jogo',
+        label: '砂の高速道路・漏瑚',
+        relicName: '灼熱の魔導石',
+        pos: [3500, 100],
         isBoss: true,
         enemyIds: ['jogo'],
         rewardCrystals: 950,
@@ -172,58 +165,69 @@ export class WorldTourManager {
         accent: '#f97316',
       },
       {
-        id: 'wt_snow_pack',
-        label: '氷原の徘徊呪霊',
-        pos: [165, 0, 0],
-        isBoss: false,
-        enemyIds: ['curse_grade1', 'curse_finger', 'curse_womb'],
-        rewardCrystals: 340,
-        rewardXp: 250,
-        accent: '#bae6fd',
+        id: 'wt_drowned_dagon',
+        label: '水没した街・陀艮',
+        relicName: '蒼海の羅針盤',
+        pos: [-3000, 350],
+        isBoss: true,
+        enemyIds: ['dagon'],
+        rewardCrystals: 920,
+        rewardXp: 580,
+        accent: '#38bdf8',
       },
       {
-        id: 'wt_snow_boss',
-        label: '白銀氷都・五条悟（幻影）',
-        relicName: '氷晶の魔導書',
-        pos: [256, 0, 0],
+        id: 'wt_marsh_pack',
+        label: '毒の湿地・特級呪胎群',
+        pos: [2400, 3100],
+        isBoss: false,
+        enemyIds: ['curse_grade1', 'curse_finger', 'curse_womb'],
+        rewardCrystals: 420,
+        rewardXp: 300,
+        accent: '#4ade80',
+      },
+      {
+        id: 'wt_snow_gojo',
+        label: '雪の高地・五条悟（幻影）',
+        relicName: '白銀の魔導書',
+        pos: [-3150, -3000],
         isBoss: true,
         enemyIds: ['boss_gojo'],
-        rewardCrystals: 1150,
-        rewardXp: 760,
+        rewardCrystals: 1200,
+        rewardXp: 800,
         accent: '#60a5fa',
       },
       {
-        id: 'wt_sky_boss',
-        label: '天空神殿・両面宿儺',
-        relicName: '星屑の王冠',
-        pos: [0, 26, -265],
+        id: 'wt_oldcap_sukuna',
+        label: '旧王都大聖堂・両面宿儺',
+        relicName: '灰空の王冠',
+        pos: [0, 7400],
         isBoss: true,
         enemyIds: ['sukuna'],
-        rewardCrystals: 1500,
-        rewardXp: 1000,
+        rewardCrystals: 1600,
+        rewardXp: 1100,
         accent: '#fde047',
       },
     ];
 
     for (const def of encDefs) {
-      const groundY = def.pos[1] > 0 ? def.pos[1] : worldTourHeightAt(def.pos[0], def.pos[2]);
+      const groundY = groundAt(def.pos[0], def.pos[1]);
       const beacon = new THREE.Mesh(
-        new THREE.RingGeometry(def.isBoss ? 5.2 : 3.8, def.isBoss ? 6.0 : 4.4, 32),
+        new THREE.RingGeometry(def.isBoss ? 6.0 : 4.2, def.isBoss ? 7.0 : 4.9, 32),
         new THREE.MeshBasicMaterial({
           color: def.accent,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.75,
         }),
       );
       beacon.rotation.x = -Math.PI / 2;
-      beacon.position.set(def.pos[0], groundY + 0.14, def.pos[2]);
+      beacon.position.set(def.pos[0], groundY + 0.3, def.pos[1]);
       this.scene.add(beacon);
       this.encounters.push({
         id: def.id,
         label: def.label,
         relicName: def.relicName,
-        pos: new THREE.Vector3(def.pos[0], groundY, def.pos[2]),
+        pos: new THREE.Vector3(def.pos[0], groundY, def.pos[1]),
         isBoss: def.isBoss,
         enemyIds: def.enemyIds,
         rewardCrystals: def.rewardCrystals,
@@ -236,32 +240,54 @@ export class WorldTourManager {
       });
     }
 
-    // 3. 8 Sky Crystal Nodes
-    const crystalCoords: [number, number, number, number][] = [
-      [0, 12, 190, 180],
-      [-105, 13, 0, 220],
-      [105, 13, 0, 220],
-      [-232, 3, 46, 260],
-      [255, 3, -38, 260],
-      [0, 28, -238, 360],
-      [-45, 2, 110, 200],
-      [45, 2, -110, 240],
+    // 3. Sky Crystal Nodes at iconic POIs
+    const crystalCoords: [number, number, number][] = [
+      [420, -380, 180],
+      [-900, 700, 220],
+      [300, -3500, 260],
+      [4300, -650, 280],
+      [-3750, 950, 260],
+      [2950, 3400, 300],
+      [-2650, -4150, 340],
+      [0, 11500, 500],
     ];
     for (let i = 0; i < crystalCoords.length; i++) {
-      const [x, y, z, val] = crystalCoords[i];
+      const [x, z, val] = crystalCoords[i];
+      const gy = groundAt(x, z) + 2.5;
       const mesh = new THREE.Mesh(
-        new THREE.OctahedronGeometry(1.25, 0),
+        new THREE.OctahedronGeometry(1.5, 0),
         new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.9 }),
       );
-      mesh.position.set(x, y, z);
+      mesh.position.set(x, gy, z);
       this.scene.add(mesh);
       this.crystals.push({
         id: `wt_crystal_${i}`,
-        pos: new THREE.Vector3(x, y, z),
+        pos: new THREE.Vector3(x, gy, z),
         crystals: val,
         respawnTimer: 0,
         mesh,
       });
+    }
+  }
+
+  public refreshHeights(): void {
+    if (!this.active) return;
+    for (const enc of this.encounters) {
+      const gy = this.groundAtFn(enc.pos.x, enc.pos.z);
+      enc.pos.y = gy;
+      enc.beaconMesh.position.y = gy + 0.3;
+    }
+    for (const c of this.crystals) {
+      const gy = this.groundAtFn(c.pos.x, c.pos.z) + 2.5;
+      c.pos.y = gy;
+      c.mesh.position.y = gy;
+    }
+    for (const r of this.rings) {
+      const baseH = this.groundAtFn(r.pos.x, r.pos.z);
+      if (r.pos.y < baseH + 14) {
+        r.pos.y = baseH + 16;
+        r.mesh.position.y = r.pos.y;
+      }
     }
   }
 
@@ -276,14 +302,13 @@ export class WorldTourManager {
   ): void {
     if (!this.active) return;
 
-    // 1. Updraft Wind Rings (Sky Boost!)
+    // 1. Updraft Wind Rings
     for (let i = 0; i < this.rings.length; i++) {
       const ring = this.rings[i];
       if (ring.cooldown > 0) ring.cooldown = Math.max(0, ring.cooldown - dt);
       ring.mesh.rotation.z = elapsed * 1.4 + i;
-      const dist = playerPos.distanceTo(ring.pos);
-      if (ring.cooldown <= 0 && dist < 5.6) {
-        ring.cooldown = 5.0;
+      if (ring.cooldown <= 0 && playerPos.distanceTo(ring.pos) < 6.5) {
+        ring.cooldown = 4.5;
         callbacks.onAirBoost();
         callbacks.onGrantReward(30, 20, 0.08);
         audio.playWingFlap();
@@ -301,8 +326,7 @@ export class WorldTourManager {
       }
       c.mesh.visible = true;
       c.mesh.rotation.y = elapsed * 2.1;
-      c.mesh.position.y += Math.sin(elapsed * 2.8) * 0.004;
-      if (playerPos.distanceTo(c.pos) < 4.5) {
+      if (playerPos.distanceTo(c.pos) < 5.5) {
         c.respawnTimer = 45;
         c.mesh.visible = false;
         callbacks.onGrantReward(c.crystals, 60, 0.18);
@@ -312,7 +336,7 @@ export class WorldTourManager {
       }
     }
 
-    // 3. Country Encounters & Boss Relics
+    // 3. Regional Encounters & Boss Relics
     const aliveIds = new Set(enemies.getAliveCombatEnemies().map((e) => e.id));
     for (const enc of this.encounters) {
       if (enc.respawnTimer > 0) {
@@ -324,17 +348,18 @@ export class WorldTourManager {
         enc.beaconMesh.visible = true;
         const pulse = 1 + Math.sin(elapsed * 3.0) * 0.08;
         enc.beaconMesh.scale.set(pulse, pulse, 1);
-        const triggerRadius = enc.isBoss ? 22 : 18;
-        if (playerPos.distanceTo(enc.pos) < triggerRadius) {
+        const triggerRadius = enc.isBoss ? 32 : 24;
+        if (Math.hypot(playerPos.x - enc.pos.x, playerPos.z - enc.pos.z) < triggerRadius) {
           enc.engaged = true;
           enc.beaconMesh.visible = false;
           enc.spawnedEnemyIds = [];
+          const spawnGroundY = this.groundAtFn(enc.pos.x, enc.pos.z);
           for (let i = 0; i < enc.enemyIds.length; i++) {
             const ang = (i / Math.max(1, enc.enemyIds.length)) * Math.PI * 2;
             const spread = enc.enemyIds.length > 1 ? 5.2 : 0;
             const sx = enc.pos.x + Math.cos(ang) * spread;
             const sz = enc.pos.z + Math.sin(ang) * spread;
-            const sy = enc.pos.y > 10 ? enc.pos.y : worldTourHeightAt(sx, sz);
+            const sy = this.groundAtFn(sx, sz) || spawnGroundY;
             const inst = enemies.spawn(enc.enemyIds[i], [sx, sy, sz]);
             enc.spawnedEnemyIds.push(inst.id);
             vfx.spawnMagicSigil(inst.position.clone(), 3.2, enc.accent, 0.55, false);

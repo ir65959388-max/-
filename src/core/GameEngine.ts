@@ -39,6 +39,7 @@ import { ZaneiSystem } from '../world/ZaneiSystem';
 import { EnvironmentFx } from '../world/EnvironmentFx';
 import { OpenWorldManager } from '../world/OpenWorldManager';
 import { WorldTourManager } from '../world/WorldTourManager';
+import { HaizoraWorldBridge } from '../world/HaizoraWorldBridge';
 import { PlayerController } from '../entities/PlayerController';
 import { ShikigamiManager } from '../entities/ShikigamiManager';
 import { EnemyAIManager, type EnemyInstance } from '../entities/EnemyAI';
@@ -97,6 +98,7 @@ export class GameEngine {
   private environmentFx = new EnvironmentFx();
   private openWorld: OpenWorldManager;
   private worldTour: WorldTourManager;
+  private haizoraWorld = new HaizoraWorldBridge();
   private vfx: VfxSystem;
   private domain: DomainSystem;
   private player: PlayerController;
@@ -246,6 +248,11 @@ export class GameEngine {
     this.assist.reset();
     this.openWorld.clear();
     this.worldTour.clear();
+    this.haizoraWorld.unmount();
+    if (this.camera.far !== 520) {
+      this.camera.far = 520;
+      this.camera.updateProjectionMatrix();
+    }
     this.player.worldCruiseMultiplier = 1.0;
     this.activeWaveIndex = 0;
     this.dpsTracker.reset();
@@ -455,11 +462,21 @@ export class GameEngine {
       this.audio.playUiClick();
       this.emitCutin('オープンワールド', '東京呪術圏 — 全域シームレス開放', '#f5d061');
     } else if (area.id === 'world_tour') {
-      this.worldTour.setup();
-      this.player.worldCruiseMultiplier = 1.75;
-      this.enemies.spawn('training_dummy', [0, 0, 276]);
+      this.camera.far = 10000;
+      this.camera.updateProjectionMatrix();
+      this.player.worldCruiseMultiplier = 4.2;
+      this.worldTour.setup((x, z) => this.haizoraWorld.groundAt(x, z));
+      this.enemies.spawn('training_dummy', [14, this.haizoraWorld.groundAt(14, -10), -10]);
       this.audio.playUiClick();
-      this.emitCutin('いれーなの世界旅', '5カ国大陸横断 — 箒で空へ飛び立とう！', '#38bdf8');
+      this.emitCutin('いれーなの世界旅', '灰空の航路 — 世界を構築中...', '#38bdf8');
+      void this.haizoraWorld.mount(this.scene, this.physics, this.isSoftwareGl).then(() => {
+        if (!this.worldTour.active) return;
+        this.worldTour.refreshHeights();
+        const sy = this.haizoraWorld.groundAt(0, 0) + 14;
+        this.player.setSpawn([0, sy, 0]);
+        this.emitCutin('灰空の航路 × いれーな', '8地域・全31POI・旧王都 開放！', '#38bdf8');
+        this.emitHudSnapshot();
+      });
     } else {
       // Place a training dummy ahead of spawn so players can test combos immediately
       const dummyPos: [number, number, number] = [
@@ -495,7 +512,8 @@ export class GameEngine {
 
   public fastTravelWorldTour(pos: [number, number, number], label: string): void {
     if (!this.worldTour.active) return;
-    this.player.setSpawn(pos);
+    const gy = this.haizoraWorld.groundAt(pos[0], pos[2]) + 10;
+    this.player.setSpawn([pos[0], Math.max(pos[1], gy), pos[2]]);
     this.audio.playUiClick();
     this.emitCutin('転移魔法', label, '#38bdf8');
     this.emitHudSnapshot();
@@ -1367,6 +1385,13 @@ export class GameEngine {
         });
       }
       if (this.worldTour.active) {
+        this.haizoraWorld.update(
+          dt,
+          this.elapsed,
+          this.player.position,
+          this.camera.position,
+          this.player.flightActive,
+        );
         this.worldTour.update(dt, this.elapsed, this.player.position, this.enemies, this.vfx, this.audio, {
           onAirBoost: () => this.player.triggerAirBoost(2.8, 13),
           onGrantReward: (crystals, xp, healPct, relicName) => {

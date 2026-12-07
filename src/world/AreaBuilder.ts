@@ -362,10 +362,7 @@ export class AreaBuilder {
     } else if (area.id === 'tokyo_open_world') {
       this.buildTokyoOpenWorld(area, root, physics, mats, isSoftwareGl);
     } else if (area.id === 'world_tour') {
-      physics.setTerrainHeightFn(worldTourHeightAt);
-      buildWorldTourTerrainAndSky(root, updaters, isSoftwareGl);
-      buildWorldTourScenery(root, physics, mats, this.textures, isSoftwareGl);
-      this.addHorizonHazeRing(root, 490, 72, '#93c5fd', 0.22);
+      skyMesh.visible = false;
     } else {
       this.buildNightMissionArea(area, root, physics, mats, updaters, isSoftwareGl);
     }

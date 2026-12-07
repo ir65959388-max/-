@@ -495,14 +495,14 @@ export class PlayerController {
 
       let targetVy = this.airSuspendTimer > 0 ? 0.25 : -0.35; // gentle hover glide
       if (spaceHeld) {
-        targetVy = this.worldCruiseMultiplier > 1 ? 18.0 : 13.0;
+        targetVy = this.worldCruiseMultiplier > 1 ? 26.0 : 13.0;
         if (this.wingFlapCooldown <= 0) {
           audio.playWingFlap();
           this.wingFlapCooldown = 0.55;
         }
       }
       this.velocity.y = THREE.MathUtils.damp(this.velocity.y, targetVy, 8, dt);
-      const maxFlyY = this.worldCruiseMultiplier > 1 ? 125 : 68;
+      const maxFlyY = this.worldCruiseMultiplier > 1 ? 1200 : 68;
       if (this.position.y > maxFlyY) {
         this.position.y = maxFlyY;
         this.velocity.y = Math.min(0, this.velocity.y);

@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-07 17:21 | 作業者: Antigravity
+- **作業内容**: 「灰空の航路」のワールド構築手法を取り込み、**世界旅モード（`world_tour`）を平板マップから本格3Dハイトマップ地形へ刷新**（①`WorldTourTerrain.ts` を新設し、Simplex 2D fBM＋Ridged山脈・5バイオーム重みブレンド・傾斜＆標高ベースの頂点カラーリング・北方の海＆水面・空を流れる立体ローポリ雲群を実装 / ②`PhysicsAABB` に `terrainHeightFn` を追加し、プレイヤー・敵・カメラが3D地形の起伏に追従 / ③樹木・氷柱・エンカウントビーコン・敵スポーンをすべて実地形高さへスナップ）
+- **変更ファイル**: `src/world/WorldTourTerrain.ts`, `src/world/PhysicsAABB.ts`, `src/world/AreaBuilder.ts`, `src/world/WorldTourScenery.ts`, `src/world/WorldTourManager.ts`, `tests/combat_and_data.test.ts`, `WORKLOG.md`
+- **検証**: `npm test`（54/54件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-07 16:58 | 作業者: Antigravity
 - **作業内容**: **「いれーなの世界旅（大陸横断 / `world_tour`）」**モードを実装（①860m×860mシームレス世界マップに5カ国〈南・始まりの桜の都 / 中央・魔法学院都市ロベリア / 西・黄金砂漠と太陽ピラミッド / 東・白銀の氷都と氷城 / 北・標高26mの天空神殿エルドラド〉を統合 / ②空路を結ぶ上昇気流リング14基＋いれーな専用高速クルーズ（`worldCruiseMultiplier = 1.75`・上昇気流ブースト・飛行上限125m） / ③ご当地ボス5体＆秘宝ドロップによる呪具自動解放・空の結晶8ノード・5カ国ファストトラベル・任務メニューからの出撃導線を追加）
 - **変更ファイル**: `src/data/areas.json`, `src/entities/PlayerController.ts`, `src/world/WorldTourScenery.ts`, `src/world/WorldTourManager.ts`, `src/world/AreaBuilder.ts`, `src/core/SaveManager.ts`, `src/core/GameEngine.ts`, `src/ui/FreeBattleDrawer.tsx`, `src/ui/HubMenuModal.tsx`, `src/App.tsx`, `tests/combat_and_data.test.ts`, `WORKLOG.md`

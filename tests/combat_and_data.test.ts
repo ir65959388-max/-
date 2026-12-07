@@ -20,6 +20,7 @@ import { computeInitialClashState } from '../src/combat/DomainSystem';
 import { selectEnemyAttack } from '../src/entities/EnemyAI';
 import { OPEN_WORLD_FAST_TRAVEL_ZONES } from '../src/world/OpenWorldManager';
 import { WORLD_TOUR_FAST_TRAVEL_ZONES } from '../src/world/WorldTourManager';
+import { WORLD_TOUR_WATER_LEVEL, worldTourHeightAt } from '../src/world/WorldTourTerrain';
 
 test('Game data catalogs are complete and cross-references resolve validly', () => {
   assert.equal(CHARACTERS.length, 6);
@@ -321,5 +322,13 @@ test('World Tour area and 5 countries fast-travel zones are registered cleanly',
   assert.deepEqual(wt.spawnPoint, [0, 0, 290]);
   assert.equal(WORLD_TOUR_FAST_TRAVEL_ZONES.length, 5);
   assert.equal(WORLD_TOUR_FAST_TRAVEL_ZONES[0].id, 'sakura_jp');
+});
+
+test('WorldTourTerrain heightmap flattens country plateaus and forms northern sea basin', () => {
+  assert.ok(Math.abs(worldTourHeightAt(0, 290)) < 1e-3);
+  assert.ok(Math.abs(worldTourHeightAt(0, 0)) < 1e-3);
+  assert.ok(Math.abs(worldTourHeightAt(-255, 0)) < 1e-3);
+  assert.ok(Math.abs(worldTourHeightAt(255, 0)) < 1e-3);
+  assert.ok(worldTourHeightAt(0, -265) < WORLD_TOUR_WATER_LEVEL);
 });
 

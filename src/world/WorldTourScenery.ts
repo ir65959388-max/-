@@ -5,6 +5,7 @@ import {
   buildTraditionalSchoolPavilion,
   type StageMaterialPalette,
 } from './StageArchitecture';
+import { WORLD_TOUR_WATER_LEVEL, worldTourHeightAt } from './WorldTourTerrain';
 
 function seededRand(seed: number): () => number {
   let s = seed % 2147483647;
@@ -28,16 +29,16 @@ export function buildWorldTourScenery(
   const color = new THREE.Color();
 
   // ---------------------------------------------------------------------------
-  // 0. Connecting Cobblestone Travel Roads (South <-> Center <-> West/East/North)
+  // 0. Connecting Cobblestone Travel Roads (South <-> Center <-> West/East/Coast)
   // ---------------------------------------------------------------------------
   const roadMat = new THREE.MeshStandardMaterial({
     map: textures.courtyardStone,
     roughness: 0.88,
     metalness: 0.04,
   });
-  const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(18, 590), roadMat);
+  const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(18, 430), roadMat);
   roadNS.rotation.x = -Math.PI / 2;
-  roadNS.position.set(0, 0.03, 15);
+  roadNS.position.set(0, 0.06, 85);
   roadNS.receiveShadow = cast;
   root.add(roadNS);
 
@@ -209,15 +210,6 @@ export function buildWorldTourScenery(
   // ---------------------------------------------------------------------------
   // 3. WEST (-245, 0): 黄金砂漠と太陽のピラミッド (Golden Desert & Pyramid)
   // ---------------------------------------------------------------------------
-  const sandPatch = new THREE.Mesh(
-    new THREE.CircleGeometry(145, 40),
-    new THREE.MeshStandardMaterial({ color: '#d4a359', roughness: 0.94 }),
-  );
-  sandPatch.rotation.x = -Math.PI / 2;
-  sandPatch.position.set(-255, 0.04, 0);
-  sandPatch.receiveShadow = cast;
-  root.add(sandPatch);
-
   // Great Stepped Pyramid at (-295, 0)
   const sandMat = new THREE.MeshStandardMaterial({ color: '#c28b40', roughness: 0.9 });
   const pyramidTiers = [
@@ -258,7 +250,7 @@ export function buildWorldTourScenery(
     physics.addBox({ id: `wt_ob_${i}`, x: ox, z: oz, width: 3.2, depth: 3.2, height: 16 });
   }
 
-  // Oasis Pool & Date Palms
+  // Oasis Pool
   const oasis = new THREE.Mesh(
     new THREE.CircleGeometry(16, 24),
     new THREE.MeshStandardMaterial({ color: '#0ea5e9', roughness: 0.25, metalness: 0.1 }),
@@ -270,15 +262,6 @@ export function buildWorldTourScenery(
   // ---------------------------------------------------------------------------
   // 4. EAST (+245, 0): 白銀の氷都とオーロラの城 (Silver Snowfield & Ice Castle)
   // ---------------------------------------------------------------------------
-  const snowPatch = new THREE.Mesh(
-    new THREE.CircleGeometry(145, 40),
-    new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.85 }),
-  );
-  snowPatch.rotation.x = -Math.PI / 2;
-  snowPatch.position.set(255, 0.04, 0);
-  snowPatch.receiveShadow = cast;
-  root.add(snowPatch);
-
   // Ice Spire Castle at (295, 0)
   const iceMat = new THREE.MeshStandardMaterial({
     color: '#bae6fd',
@@ -305,20 +288,25 @@ export function buildWorldTourScenery(
     root.add(sp);
   }
 
-  // Instanced Ice Crystal Clusters around East Snowfield
-  const crystalCount = 28;
+  // Instanced Ice Crystal Clusters snapped to 3D terrain height
+  const crystalCount = 34;
   const iceCrystalInst = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.8, 0), iceMat, crystalCount);
-  for (let i = 0; i < crystalCount; i++) {
-    const ix = 185 + rand() * 140;
-    const iz = (rand() - 0.5) * 140;
-    if (Math.hypot(ix - 295, iz) < 26 || Math.abs(iz) < 14) continue;
+  let icePlaced = 0;
+  for (let i = 0; i < 64 && icePlaced < crystalCount; i++) {
+    const ix = 165 + rand() * 170;
+    const iz = (rand() - 0.5) * 180;
+    if (Math.hypot(ix - 295, iz) < 28 || Math.abs(iz) < 16) continue;
+    const gy = worldTourHeightAt(ix, iz);
+    if (gy < WORLD_TOUR_WATER_LEVEL + 0.5) continue;
     const sc = 0.8 + rand() * 1.9;
-    dummy.position.set(ix, sc * 1.5, iz);
+    dummy.position.set(ix, gy + sc * 1.3, iz);
     dummy.rotation.set(rand() * 0.4, rand() * 3, rand() * 0.4);
     dummy.scale.set(sc * 0.7, sc * 1.8, sc * 0.7);
     dummy.updateMatrix();
-    iceCrystalInst.setMatrixAt(i, dummy.matrix);
+    iceCrystalInst.setMatrixAt(icePlaced, dummy.matrix);
+    icePlaced++;
   }
+  iceCrystalInst.count = icePlaced;
   iceCrystalInst.instanceMatrix.needsUpdate = true;
   iceCrystalInst.computeBoundingSphere();
   root.add(iceCrystalInst);
@@ -393,15 +381,17 @@ export function buildWorldTourScenery(
     if (Math.hypot(tx, tz) < 82) continue;
     if (Math.hypot(tx + 255, tz) < 145) continue; // skip desert
     if (Math.hypot(tx, tz + 265) < 60) continue; // skip sky temple shadow
-    const isSnow = tx > 140;
+    const gy = worldTourHeightAt(tx, tz);
+    if (gy < WORLD_TOUR_WATER_LEVEL + 0.5) continue;
+    const isSnow = tx > 140 || gy > 12;
     const sc = 0.85 + rand() * 0.7;
-    dummy.position.set(tx, 2.7 * sc, tz);
+    dummy.position.set(tx, gy + 2.7 * sc, tz);
     dummy.rotation.set(0, rand() * 3, 0);
     dummy.scale.set(sc, sc, sc);
     dummy.updateMatrix();
     wildTrunks.setMatrixAt(placed, dummy.matrix);
 
-    dummy.position.set(tx, 7.6 * sc, tz);
+    dummy.position.set(tx, gy + 7.6 * sc, tz);
     dummy.updateMatrix();
     wildCrowns.setMatrixAt(placed, dummy.matrix);
 

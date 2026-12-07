@@ -4,6 +4,7 @@ import type { EnemyAIManager } from '../entities/EnemyAI';
 import type { VfxSystem } from '../combat/VfxSystem';
 import type { AudioSynth } from '../core/AudioSynth';
 import type { OpenWorldZone, OpenWorldCompassEntry } from './OpenWorldManager';
+import { worldTourHeightAt } from './WorldTourTerrain';
 
 export const WORLD_TOUR_FAST_TRAVEL_ZONES: OpenWorldZone[] = [
   { id: 'sakura_jp', name: '始まりの桜の都（南）', subtitle: '安全拠点・旅の出発地', pos: [0, 0, 290], accent: '#f9a8d4' },
@@ -205,6 +206,7 @@ export class WorldTourManager {
     ];
 
     for (const def of encDefs) {
+      const groundY = def.pos[1] > 0 ? def.pos[1] : worldTourHeightAt(def.pos[0], def.pos[2]);
       const beacon = new THREE.Mesh(
         new THREE.RingGeometry(def.isBoss ? 5.2 : 3.8, def.isBoss ? 6.0 : 4.4, 32),
         new THREE.MeshBasicMaterial({
@@ -215,13 +217,13 @@ export class WorldTourManager {
         }),
       );
       beacon.rotation.x = -Math.PI / 2;
-      beacon.position.set(def.pos[0], def.pos[1] + 0.14, def.pos[2]);
+      beacon.position.set(def.pos[0], groundY + 0.14, def.pos[2]);
       this.scene.add(beacon);
       this.encounters.push({
         id: def.id,
         label: def.label,
         relicName: def.relicName,
-        pos: new THREE.Vector3(...def.pos),
+        pos: new THREE.Vector3(def.pos[0], groundY, def.pos[2]),
         isBoss: def.isBoss,
         enemyIds: def.enemyIds,
         rewardCrystals: def.rewardCrystals,
@@ -332,7 +334,8 @@ export class WorldTourManager {
             const spread = enc.enemyIds.length > 1 ? 5.2 : 0;
             const sx = enc.pos.x + Math.cos(ang) * spread;
             const sz = enc.pos.z + Math.sin(ang) * spread;
-            const inst = enemies.spawn(enc.enemyIds[i], [sx, enc.pos.y, sz]);
+            const sy = enc.pos.y > 10 ? enc.pos.y : worldTourHeightAt(sx, sz);
+            const inst = enemies.spawn(enc.enemyIds[i], [sx, sy, sz]);
             enc.spawnedEnemyIds.push(inst.id);
             vfx.spawnMagicSigil(inst.position.clone(), 3.2, enc.accent, 0.55, false);
           }

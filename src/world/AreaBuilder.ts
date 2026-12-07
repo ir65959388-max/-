@@ -21,6 +21,7 @@ import {
 } from './StageArchitecture';
 import { buildTokyoOpenWorldScenery } from './OpenWorldScenery';
 import { buildWorldTourScenery } from './WorldTourScenery';
+import { buildWorldTourTerrainAndSky, worldTourHeightAt } from './WorldTourTerrain';
 
 export interface HubStation {
   id: 'mission_board' | 'tool_shrine' | 'training_area';
@@ -337,31 +338,34 @@ export class AreaBuilder {
       root.add(emberBounce);
     }
 
-    // Extended Textured + Bump-Mapped Ground Plane
-    const groundSize = area.size * 2.5;
-    const groundGeo = new THREE.PlaneGeometry(groundSize, groundSize);
-    const groundMat = new THREE.MeshStandardMaterial({
-      map: area.isHub ? this.textures.courtyardStone : this.textures.nightAsphalt,
-      bumpMap: area.isHub ? this.textures.stoneBump : this.textures.asphaltBump,
-      bumpScale: area.isHub ? 0.16 : 0.08,
-      color: new THREE.Color(area.isHub ? '#cbbcc0' : isShinjuku ? '#9b919d' : '#9aa9bf'),
-      roughness: area.isHub ? 0.94 : 0.92,
-      metalness: 0.02,
-      envMapIntensity: 0.2,
-    });
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = !isSoftwareGl;
-    root.add(ground);
+    if (area.id !== 'world_tour') {
+      // Extended Textured + Bump-Mapped Ground Plane
+      const groundSize = area.size * 2.5;
+      const groundGeo = new THREE.PlaneGeometry(groundSize, groundSize);
+      const groundMat = new THREE.MeshStandardMaterial({
+        map: area.isHub ? this.textures.courtyardStone : this.textures.nightAsphalt,
+        bumpMap: area.isHub ? this.textures.stoneBump : this.textures.asphaltBump,
+        bumpScale: area.isHub ? 0.16 : 0.08,
+        color: new THREE.Color(area.isHub ? '#cbbcc0' : isShinjuku ? '#9b919d' : '#9aa9bf'),
+        roughness: area.isHub ? 0.94 : 0.92,
+        metalness: 0.02,
+        envMapIntensity: 0.2,
+      });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = !isSoftwareGl;
+      root.add(ground);
+    }
 
     if (area.isHub) {
       this.buildHubJujutsuHigh(area, root, physics, hubStations, mats, updaters, isSoftwareGl);
     } else if (area.id === 'tokyo_open_world') {
       this.buildTokyoOpenWorld(area, root, physics, mats, isSoftwareGl);
     } else if (area.id === 'world_tour') {
+      physics.setTerrainHeightFn(worldTourHeightAt);
+      buildWorldTourTerrainAndSky(root, updaters, isSoftwareGl);
       buildWorldTourScenery(root, physics, mats, this.textures, isSoftwareGl);
-      this.addMountainRidgeRing(root, 460, '#2a3b54', area.seed + 31, 1.8, 56);
-      this.addHorizonHazeRing(root, 520, 72, '#93c5fd', 0.25);
+      this.addHorizonHazeRing(root, 490, 72, '#93c5fd', 0.22);
     } else {
       this.buildNightMissionArea(area, root, physics, mats, updaters, isSoftwareGl);
     }

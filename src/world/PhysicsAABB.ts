@@ -22,10 +22,20 @@ export interface CollisionResult {
 export class PhysicsAABB {
   private boxes: WorldAABB[] = [];
   private halfBound = 95;
+  private terrainHeightFn: ((x: number, z: number) => number) | null = null;
 
   public reset(areaSize: number): void {
     this.boxes = [];
     this.halfBound = Math.max(36, areaSize * 0.47);
+    this.terrainHeightFn = null;
+  }
+
+  public setTerrainHeightFn(fn: ((x: number, z: number) => number) | null): void {
+    this.terrainHeightFn = fn;
+  }
+
+  public getTerrainHeightAt(x: number, z: number): number {
+    return this.terrainHeightFn ? this.terrainHeightFn(x, z) : 0;
   }
 
   public addBox(box: WorldAABB): void {
@@ -48,7 +58,7 @@ export class PhysicsAABB {
    * Returns highest walkable surface beneath (x, z) that is <= maxFootY + stepAllowance.
    */
   public getGroundHeightAt(x: number, z: number, currentFootY: number, radius = 0.55): number {
-    let bestY = 0;
+    let bestY = this.getTerrainHeightAt(x, z);
     for (let i = 0; i < this.boxes.length; i++) {
       const b = this.boxes[i];
       const hw = b.width * 0.5 + radius * 0.65;
@@ -73,7 +83,7 @@ export class PhysicsAABB {
     actorHeight = 1.85,
   ): CollisionResult {
     let grounded = false;
-    let groundY = 0;
+    let groundY = this.getTerrainHeightAt(pos.x, pos.z);
     let hitWall = false;
     let wallNormalX = 0;
     let wallNormalZ = 0;
@@ -279,8 +289,9 @@ export class PhysicsAABB {
       origin.y + dirY * minT,
       origin.z + dirZ * minT,
     );
-    if (out.y < 0.65) {
-      out.y = 0.65;
+    const floorY = this.getTerrainHeightAt(out.x, out.z) + 0.65;
+    if (out.y < floorY) {
+      out.y = floorY;
     }
     return out;
   }

@@ -28,6 +28,9 @@ interface HaizoraOldCapital {
 interface HaizoraGfx {
   scene: THREE.Scene;
   sky?: THREE.Mesh;
+  skyU?: {
+    sunDir?: { value: THREE.Vector3 };
+  };
   init: (opts: { headless?: boolean; aspect?: number }) => void;
   setQuality?: (q: string) => void;
   updateChunks: (
@@ -41,13 +44,18 @@ interface HaizoraGfx {
   updateEnvironment: (
     env: {
       hour: number;
+      fogMul: number;
       dark: number;
       tint: number[] | null;
       tintK: number;
-      regionFog?: number[];
+      regionFog: [number, number, number];
+      waterCol: [number, number, number];
+      viewDist: number;
+      alt: number;
+      haze: number;
     },
     camPos: THREE.Vector3,
-  ) => void;
+  ) => { dayK: number; sun: number } | undefined;
   updateClouds: (camPos: THREE.Vector3, t: number) => void;
   updateParticles?: (
     dt: number,
@@ -55,6 +63,14 @@ interface HaizoraGfx {
     type: string | null,
     strength: number,
     windDir: number,
+  ) => void;
+  updateScenery?: (
+    dt: number,
+    camPos: THREE.Vector3,
+    regionId: string,
+    weatherId: string,
+    sunY: number,
+    groundY: number,
   ) => void;
 }
 
@@ -125,10 +141,11 @@ export class HaizoraWorldBridge {
     if (!this.initialized) {
       sky.gfx.init({ headless: true, aspect: 16 / 9 });
       if (sky.gfx.setQuality) {
-        sky.gfx.setQuality(isSoftwareGl ? 'low' : 'high');
+        sky.gfx.setQuality(isSoftwareGl ? 'low' : 'mid');
       }
-      if (sky.oldCapital) {
-        sky.oldCapital.ensureMesh();
+      // Pre-warm center chunks around origin so starting plateau renders immediately
+      for (let i = 0; i < 4; i++) {
+        sky.gfx.updateChunks(0, 0, 0, 0, 12, false);
       }
       this.initialized = true;
     }
@@ -172,7 +189,7 @@ export class HaizoraWorldBridge {
       sky.state.player.z = playerPos.z;
     }
 
-    sky.gfx.updateChunks(playerPos.x, playerPos.z, playerPos.x, playerPos.z, 8, isFlying);
+    sky.gfx.updateChunks(playerPos.x, playerPos.z, playerPos.x, playerPos.z, 5, isFlying);
     if (sky.oldCapital) {
       sky.oldCapital.update(playerPos.x, playerPos.z);
     }
@@ -181,9 +198,15 @@ export class HaizoraWorldBridge {
     sky.gfx.updateEnvironment(
       {
         hour,
+        fogMul: 1.0,
         dark: 0,
         tint: null,
         tintK: 0,
+        regionFog: [0.6, 0.56, 0.52],
+        waterCol: [0.18, 0.34, 0.42],
+        viewDist: 950,
+        alt: camPos.y,
+        haze: 0,
       },
       camPos,
     );
@@ -191,13 +214,18 @@ export class HaizoraWorldBridge {
     if (sky.gfx.updateParticles) {
       sky.gfx.updateParticles(dt, camPos, null, 0, 0.2);
     }
+    if (sky.gfx.updateScenery) {
+      const reg = sky.regionAt(camPos.x, camPos.z);
+      const sunY = sky.gfx.skyU?.sunDir?.value.y ?? 0.65;
+      sky.gfx.updateScenery(dt, camPos, reg.id, 'clear', sunY, this.groundAt(camPos.x, camPos.z));
+    }
     if (sky.gfx.sky) {
       sky.gfx.sky.position.copy(camPos);
     }
 
-    // Mirror Haizora's atmospheric fog & background onto main scene
+    // Mirror Haizora's atmospheric fog onto main scene; sky dome renders background
     this.mainScene.fog = sky.gfx.scene.fog;
-    this.mainScene.background = sky.gfx.scene.background;
+    this.mainScene.background = null;
   }
 
   public unmount(): void {

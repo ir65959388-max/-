@@ -294,21 +294,22 @@ export class AreaBuilder {
     root.add(skyMesh);
 
     // High-contrast outdoor lighting: low warm twilight sun (Hub) vs crisp cold moonlight + cool rim (Night)
+    const isWorldTour = area.id === 'world_tour';
     const hemiLight = new THREE.HemisphereLight(
       area.isHub ? '#6c5887' : area.hemiSkyColor,
       area.isHub ? '#241818' : area.hemiGroundColor,
-      area.isHub ? 0.66 : isShinjuku ? 0.85 : 0.92,
+      isWorldTour ? 0.25 : area.isHub ? 0.66 : isShinjuku ? 0.85 : 0.92,
     );
     hemiLight.position.set(0, 60, 0);
     root.add(hemiLight);
 
     const keyLight = new THREE.DirectionalLight(
       area.isHub ? '#ff9d62' : area.keyLightColor,
-      area.isHub ? 1.88 : area.keyLightIntensity * 1.65,
+      isWorldTour ? 0.35 : area.isHub ? 1.88 : area.keyLightIntensity * 1.65,
     );
     // Hub uses low-angle sunset light aligned with sky sunDir to cast long dramatic courtyard shadows
     keyLight.position.set(area.isHub ? -56 : 44, area.isHub ? 17 : 48, area.isHub ? -76 : -74);
-    if (!isSoftwareGl) {
+    if (!isSoftwareGl && !isWorldTour) {
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.width = 1024;
       keyLight.shadow.mapSize.height = 1024;
@@ -326,7 +327,7 @@ export class AreaBuilder {
 
     const rimLight = new THREE.DirectionalLight(
       area.isHub ? '#6d63a8' : isShinjuku ? '#93c5fd' : '#7dd3fc',
-      area.isHub ? 0.48 : isShinjuku ? 0.92 : 1.05,
+      isWorldTour ? 0.18 : area.isHub ? 0.48 : isShinjuku ? 0.92 : 1.05,
     );
     rimLight.position.set(area.isHub ? 42 : -44, area.isHub ? 24 : 30, area.isHub ? 52 : 56);
     root.add(rimLight);

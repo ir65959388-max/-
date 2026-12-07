@@ -18,6 +18,11 @@
 
 ## ログ一覧
 
+### 2026-12-07 17:34 | 作業者: Antigravity
+- **作業内容**: 世界旅モード（灰空の航路）起動時のフリーズ・無反応バグを修正（①`HaizoraWorldBridge.update` で `SKY.gfx.updateEnvironment` に必須パラメータ `waterCol` / `viewDist` / `fogMul` / `regionFog` / `alt` / `haze` が渡っておらず `TypeError` で `requestAnimationFrame` が停止していた問題を修正 / ②起動直後の `oldCapital.ensureMesh()` 先読みを外して遅延生成にし、開始地点4チャンクの事前ウォームと `updateScenery` 連携を追加 / ③`GameEngine.startLoop` の毎フレームを `try/catch` で保護し、単発エラーでループが完全停止しないよう防御、さらに `world_tour` 時の `AreaBuilder` 重複ライト・影生成を軽減して負荷を低減）
+- **変更ファイル**: `src/world/HaizoraWorldBridge.ts`, `src/world/AreaBuilder.ts`, `src/core/GameEngine.ts`, `WORKLOG.md`
+- **検証**: Node上での `haizora_world_only.js` 呼び出しテスト通過、`npm test`（54/54件合格）、`npx tsc --noEmit`（エラー0）、禁止パターン検査（CLEAN）、`HudOverlay.tsx` ブラー検査（NO_BLUR_ON_HUD）、`npm run build`（ビルド成功）を確認（※ブラウザテスト未実施）
+
 ### 2026-12-07 17:27 | 作業者: Antigravity
 - **作業内容**: **世界旅モード（`world_tour`）を「灰空の航路」ワールド本体（`haizora_world_only.js`）へ完全置換**（①`public/haizora_world_only.js` を配置し、`HaizoraWorldBridge.ts` で動的ロード＆`SKY.gfx.scene`・チャンク生成・全31POI・旧王都・大気散乱空・雲・水面・高度霧・景色演出を統合 / ②`areas.json` の `world_tour` を `size: 28000` へ拡張し、カメラ遠クリップを `10000m`、いれーなの飛行クルーズ倍率を `4.2x`・上限高度 `1200m` へ強化 / ③`WorldTourManager.ts` を灰空の8地域〈錆びた平原・廃墟都市・砂の高速道路・水没した街・毒の湿地・雪の高地・灰の海/旧王都・最果ての地〉ファストトラベル＆ご当地ボス配置へ刷新）
 - **変更ファイル**: `public/haizora_world_only.js`, `src/world/HaizoraWorldBridge.ts`, `src/world/AreaBuilder.ts`, `src/world/WorldTourManager.ts`, `src/entities/PlayerController.ts`, `src/core/GameEngine.ts`, `src/data/areas.json`, `tests/combat_and_data.test.ts`, `WORKLOG.md`

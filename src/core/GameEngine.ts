@@ -466,7 +466,6 @@ export class GameEngine {
       this.camera.updateProjectionMatrix();
       this.player.worldCruiseMultiplier = 4.2;
       this.worldTour.setup((x, z) => this.haizoraWorld.groundAt(x, z));
-      this.enemies.spawn('training_dummy', [14, this.haizoraWorld.groundAt(14, -10), -10]);
       this.audio.playUiClick();
       this.emitCutin('いれーなの世界旅', '灰空の航路 — 世界を構築中...', '#38bdf8');
       void this.haizoraWorld.mount(this.scene, this.physics, this.isSoftwareGl).then(() => {
@@ -474,6 +473,7 @@ export class GameEngine {
         this.worldTour.refreshHeights();
         const sy = this.haizoraWorld.groundAt(0, 0) + 14;
         this.player.setSpawn([0, sy, 0]);
+        this.enemies.spawn('training_dummy', [14, this.haizoraWorld.groundAt(14, -10), -10]);
         this.emitCutin('灰空の航路 × いれーな', '8地域・全31POI・旧王都 開放！', '#38bdf8');
         this.emitHudSnapshot();
       });
@@ -981,9 +981,13 @@ export class GameEngine {
 
     const tick = () => {
       if (this.destroyed) return;
-      const rawDt = Math.min(0.05, this.clock.getDelta());
-      this.stepSimulation(rawDt);
-      this.postProcess.render();
+      try {
+        const rawDt = Math.min(0.05, this.clock.getDelta());
+        this.stepSimulation(rawDt);
+        this.postProcess.render();
+      } catch (err) {
+        console.error('[GameEngine] Frame error:', err);
+      }
 
       if (this.isSoftwareGl) {
         afterDraw(tick);
